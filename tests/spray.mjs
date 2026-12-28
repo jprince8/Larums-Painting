@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {paintingDown,sprayLens} from '../ar/spray.mjs'
+import {arSpray} from '../ar/spill.mjs'
 
 const upright=(u,v)=>[1500*u,1000*v]
 const sideways=(u,v)=>[550*(1-v),350+820*u]
@@ -65,3 +66,31 @@ assert.equal(beads.length,20)
 sample(24)
 assert(spray.lens.hidden)
 console.log('Fine mist, approaching drops, lens count and clearance passed.')
+
+// In AR, count only the airborne strokes which clear the outer moulding
+// and remain in view. Rotate the simulated phone a quarter turn as well.
+const ar=arSpray()
+const airborne=[]
+context.canvas=ar.lens
+context.getTransform=()=>({a:1})
+let tip
+context.beginPath=()=>{tip=null}
+context.moveTo=(x,y)=>{tip=[x,y]}
+context.fill=()=>{if(tip)airborne.push(tip)}
+for(const rotated of [false,true]){
+ const project=(u,v)=>rotated?[650-500*v,200+750*u]:[200+750*u,150+500*v]
+ airborne.length=0
+ ar.update(7.55,project,rotated?800:1150,rotated?1150:800)
+ const points=airborne.filter((_,i)=>i%2===0).map(([x,y])=>rotated?[y,800-x]:[x,y])
+ const visible=points.filter(([x,y])=>x>0&&x<1150&&y>0&&y<800)
+ const below=visible.filter(([x,y])=>x>170&&x<980&&y>680)
+ const left=visible.filter(([x])=>x<170)
+ const right=visible.filter(([x])=>x>980)
+ console.log({rotated,below:below.length,left:left.length,right:right.length})
+ assert(below.length>=30&&left.length>=12&&right.length>=12)
+}
+airborne.length=0
+ar.update(11,upright,1500,1000)
+assert.equal(airborne.length,0)
+ar.update(8,null,1500,1000)
+assert(ar.lens.hidden)

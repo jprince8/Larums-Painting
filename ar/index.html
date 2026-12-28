@@ -79,7 +79,7 @@ try{
  const {frameAssist}=await import('./corners.mjs?v=visits1')
  const {tripleTap,whaleCue}=await import('./taps.mjs?v=mist1')
  const river=evening?null:await import('./encounter.mjs')
- if(evening)spray=(await import('./spray.mjs?v=fan1')).sprayLens()
+ if(evening)spray=(await import('./spill.mjs')).arSpray()
  const T=await import('three')
  const {MindARThree}=await import('./mindar-image-three.prod.js')
  if(!navigator.mediaDevices?.getUserMedia) throw Error('Open this link in Safari or Chrome over HTTPS to use the camera.')

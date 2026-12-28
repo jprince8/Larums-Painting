@@ -5,7 +5,7 @@ export function paintingDown(project){
  const length=Math.hypot(bx-x,by-y)
  return Number.isFinite(length)&&length>1e-6?[(bx-x)/length,(by-y)/length]:[0,1]
 }
-export function sprayLens(){
+export function sprayLens(spill){
  const lens=document.createElement('canvas')
  lens.setAttribute('aria-hidden','true')
  lens.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50'
@@ -76,6 +76,7 @@ export function sprayLens(){
   ctx.setTransform(scale,0,0,scale,0,0)
   ctx.clearRect(0,0,width,height)
   const unit=Math.min(width,height)
+  spill?.(ctx,t,project,unit,gx,gy,mist)
   const cap=x=>Math.min(1,Math.max(0,x))
   for(const d of drops){
    const elapsed=t-d.launch
