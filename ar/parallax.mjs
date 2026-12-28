@@ -24,7 +24,6 @@ void main(){
 const frag=`
 uniform sampler2D image,plate,stays,cloudPaint;
 uniform float fade,seconds;
-uniform vec3 eye;
 varying vec2 paintUV;
 varying vec3 opening;
 void main(){
@@ -39,24 +38,36 @@ void main(){
  #ifdef RIVER
  vec4 hidden=texture2D(plate,st);
  vec2 p=vec2(st.x,1.-st.y)*vec2(900.,600.);
- float crown=mix(1.-smoothstep(245.,269.,p.y),1.-smoothstep(204.,227.,p.y),step(450.,p.x));
- float leaf=1.-smoothstep(.46,.74,color.b+.55*(color.b-color.r));
- float excursion=smoothstep(.0,.14,length(eye.xy)+.18*abs(eye.z-1.1));
- float edge=smoothstep(149.,215.,p.x)*(1.-smoothstep(626.,685.,p.x));
- float mask=hidden.a*mix(1.,leaf,crown*excursion*edge);
+ // Continue the sky behind the low branch just left of the tallest pine.
+ float pine=smoothstep(567.,596.,p.x);
+ float crown=1.-mix(smoothstep(245.,269.,p.y),
+                    smoothstep(225.-17.*pine,236.-20.*pine,p.y),step(450.,p.x));
  #ifdef TREES
- color.a=mask;
+ float edge=smoothstep(149.,215.,p.x)*(1.-smoothstep(626.,685.,p.x));
+ // Average subpixel twigs before keying them against the sky. Otherwise
+ // a slight pan can flip a single sample from opaque to transparent.
+ vec2 dx=.25*dFdx(st),dy=.25*dFdy(st);
+ if(crown*edge>0.){
+  color=.25*(textureLod(image,st-dx-dy,0.)+textureLod(image,st+dx-dy,0.)
+            +textureLod(image,st-dx+dy,0.)+textureLod(image,st+dx+dy,0.));
+ }
+ float leaf=1.-smoothstep(.55,.87,color.b+.55*(color.b-color.r));
+ color.a=hidden.a*mix(1.,leaf,crown*edge);
+ // The bank meshes overlap. Only the west bank owns the upper left twigs.
+ #ifdef EAST
+ if(p.x<450. && p.y<300.)discard;
+ #endif
  #else
- // Continue moving clouds behind the moving canopy. The open central
- // strip stays in original registration. Blend away before any twig tips.
+ // Keep the transition from live clouds to hidden sky in the painting's
+ // coordinates. A change in viewing angle must never crossfade the sky.
  float clearance=mix(354.,315.,smoothstep(150.,217.,p.y));
  float west=1.-smoothstep(clearance,clearance+22.,p.x);
  float east=smoothstep(500.,526.,p.x);
  float cloudX=abs(mod(p.x+.075*p.y,280.)-140.)/140.;
  vec3 cloud=texture2D(cloudPaint,vec2(cloudX,1.-p.y/242.)).rgb;
  vec3 terrain=mix(color.rgb,hidden.rgb,hidden.a);
- vec3 sky=mix(color.rgb,cloud,max(west,east)*excursion);
- color.rgb=mix(color.rgb,mix(terrain,sky,crown),excursion);
+ vec3 sky=mix(color.rgb,cloud,max(west,east));
+ color.rgb=mix(terrain,sky,crown);
  #endif
  #endif
  #ifdef BOAT
@@ -126,7 +137,7 @@ function valley(root,uniforms,[hidden,sky]){
    const crown=Math.sin(x*.035+y*.016)*Math.sin(y*.041)
    const rise=.013+.004*crown-.009*Math.sqrt(Math.max(0,1-(bark/33)**2))
    return rim(u,v,.046)*Math.max(.002,rise-.007*clamp((y-410)/165,0,1))
-  },field,{RIVER:1,TREES:1})
+  },field,{RIVER:1,TREES:1,EAST:!left})
  }
 }
 // Sample the travelling crest in water.frag at each moving hull. The
