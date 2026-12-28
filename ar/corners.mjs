@@ -35,7 +35,7 @@ function linePaths(r){
  paths.set(r,lines)
  return lines
 }
-function edge(data,w,h,a,b,map){
+function edge(data,w,h,a,b,map,gilt){
  const length=distance(a,b), nx=(a.y-b.y)/length, ny=(b.x-a.x)/length
  const count=36, r=distance(map(a.x,a.y),map(b.x,b.y))>Math.max(w,h)*.8?120:64, stride=r*2+1, scores=new Float32Array(count*stride)
  const ridges=new Float32Array(scores.length)
@@ -54,6 +54,16 @@ function edge(data,w,h,a,b,map){
   if(Number.isFinite(line[r+14]))visible++
   for(let j=0;j<stride;j++){
    const k=j+14
+   if(gilt){
+    // Evening Passage has a continuous dark groove 7 units outside
+    // the opening, between two brighter ridges of gilt moulding.
+    const g=k+19
+    const shadow=(light[g-1]+2*light[g]+light[g+1])/4
+    const flank=Math.min(light[g-3],light[g+3])
+    const contrast=Math.min(flank-shadow,85-shadow)
+    if(contrast>0)scores[i*stride+j]=Math.min(.16,contrast/250)
+    continue
+   }
    const centre=(line[k-3]+line[k]*2+line[k+3])/4
    const outer=(line[k-14]+line[k-11]+line[k-9])/3
    const inner=(line[k+9]+line[k+11]+line[k+14])/3
@@ -97,7 +107,7 @@ function intersect([a,b],[c,d]){
  const u=sub(b,a),v=sub(d,c),t=cross(sub(c,a),v)/cross(u,v)
  return {x:a.x+t*u.x,y:a.y+t*u.y}
 }
-export function fit(data,w,h,q,history=null,now=0){
+export function fit(data,w,h,q,history=null,now=0,gilt=false){
  if(q.some(p=>!Number.isFinite(p.x+p.y)))return null
  const lengths=q.map((a,i)=>distance(a,q[(i+1)%4]))
  if(Math.min(...lengths)<130)return null
@@ -111,7 +121,7 @@ export function fit(data,w,h,q,history=null,now=0){
  }
  const rect=[{x:0,y:0},{x:900,y:0},{x:900,y:600},{x:0,y:600}]
  const candidates=rect.map((a,i)=>{
-  return edge(data,w,h,a,rect[(i+1)%4],map)
+  return edge(data,w,h,a,rect[(i+1)%4],map,gilt)
  })
  // A glint on the outer moulding can resemble the inner trim. When
  // three sides have colour support, leave the remaining side to MindAR.
@@ -147,7 +157,7 @@ export function quad(T,[a,b,c,d]){
 
 // MindAR centres a cover-sized camera feed behind the WebGL canvas.
 // Keep measurements in the uncropped camera frame until the final projection.
-export function frameAssist(T,ar,paint,useBand=true){
+export function frameAssist(T,ar,paint,useBand=true,gilt=false){
  const smooth=visibleMotion()
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true})
  // Three flips face winding for a reflected model matrix. The clip-space
@@ -158,10 +168,10 @@ export function frameAssist(T,ar,paint,useBand=true){
  ar.scene.add(overlay)
  const local=new T.Matrix4().set(1,0,0,.5, 0,-1,0,.5, 0,0,1,0, 0,0,0,1)
  const history=Array.from({length:4},()=>({seen:-Infinity,line:null}))
- let prior=null,last=0,updated=0,goal=null,correction=null
+ let sampled=null,prior=null,last=0,updated=0,goal=null,correction=null
  function reset(){
   history.forEach(state=>{state.seen=-Infinity;state.line=null})
-  goal=correction=null
+  sampled=goal=correction=null
   last=updated=0
  }
  return (plane,now)=>{
@@ -184,8 +194,13 @@ export function frameAssist(T,ar,paint,useBand=true){
   prior=plane
   const dt=Math.min(50,now-updated)
   updated=now
+  const whole=q.every(p=>Math.abs(p.x-w/2)<=sx&&Math.abs(p.y-h/2)<=sy)
+  // A correction measured before a large tracker update would otherwise
+  // be applied to a different pose until the next scheduled readback.
+  const changed=gilt&&whole&&sampled&&q.some((p,i)=>distance(p,sampled[i])>3)
   // Skip pixel readback when the visible camera area is all canvas.
-  if(useBand&&(!last||now-last>=110)){
+  if(useBand&&(!last||now-last>=110||changed)){
+   sampled=q
    last=now
    const near=q.some((p,i)=>{
     const b=q[(i+1)%4]
@@ -196,11 +211,10 @@ export function frameAssist(T,ar,paint,useBand=true){
    if(near){
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
     ctx.drawImage(video,0,0,w,h)
-    measured=fit(ctx.getImageData(0,0,w,h).data,w,h,q,history,now)
+    measured=fit(ctx.getImageData(0,0,w,h).data,w,h,q,history,now,gilt)
    }
    goal=measured?.map((p,i)=>sub(p,q[i]))
   }
-  const whole=q.every(p=>Math.abs(p.x-w/2)<=sx&&Math.abs(p.y-h/2)<=sy)
   const stable=smooth(q,now,plane.parent.matrix,w,h,sx,sy)
   if(!correction)correction=q.map(()=>({x:0,y:0}))
   const alpha=1-Math.exp(-dt/(goal?145:220))

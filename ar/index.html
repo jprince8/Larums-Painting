@@ -5,7 +5,7 @@
 <style>
 body{margin:0;background:#101b19;color:#fff8e4;font:16px/1.45 system-ui;text-align:center}
 #view,main,header{position:fixed;inset:0;overflow:hidden}
-#view{isolation:isolate}main{background:linear-gradient(#07171233,#061411ed 90%),url(target.jpg) center/cover;display:grid;align-content:center;justify-items:center;padding:20px;text-shadow:0 2px 12px black}
+#view{isolation:isolate}main{background:linear-gradient(#07171233,#061411ed 90%),var(--artwork) center/cover;display:grid;align-content:center;justify-items:center;padding:20px;text-shadow:0 2px 12px black}
 h1{font:normal clamp(36px,9vw,72px) Georgia;margin:6px}small{letter-spacing:.32em}
 p{max-width:340px;margin:6px auto 20px}
 button,span{font:600 15px system-ui;color:inherit;background:#0b191ae6;border:1px solid #ffffff55;border-radius:30px;padding:12px 20px}
@@ -20,6 +20,10 @@ input{position:absolute;opacity:0}
 @media(max-height:440px){main{padding:4px;overflow:auto}h1{font-size:29px}p{font-size:14px;margin:0 auto 8px}#start{padding:10px 26px}small{display:none}}
 </style>
 <script type="importmap">{"imports":{"three":"./three.module.js","three/addons/renderers/CSS3DRenderer.js":"./CSS3DRenderer.js"}}</script>
+<script>
+const evening=new URLSearchParams(location.search).get('painting')==='evening'
+document.documentElement.style.setProperty('--artwork',evening?'url(evening.jpg)':'url(target.jpg)')
+</script>
 <div id="view"></div>
 <header hidden><span>Aim at the trees or river • Step back if needed</span></header>
 <main><small>LARUMS</small><h1>Autumn Water</h1>
@@ -28,11 +32,18 @@ input{position:absolute;opacity:0}
 <button id="start" disabled>Loading…</button><a style="color:inherit;padding:12px" href="../">Back to painting</a></main>
 <script type="module">
 const $=s=>document.querySelector(s),start=$('#start'),hint=$('header')
+if(evening){
+ document.title='Evening Passage · Larums'
+ $('h1').textContent='Evening Passage'
+ $('header span').textContent='Aim at the sails or boats • Step back if needed'
+ $('label').lastChild.textContent='Gold frame'
+ $('main a').href='../evening.html'
+}
 let ar,found=false
 const film=document.createElement('video')
 film.loop=film.playsInline=true
 film.preload='metadata'
-film.src='./river.mp4'
+film.src=evening?'./evening.mp4':'./river.mp4'
 addEventListener('pagehide',()=>{
   found=false
   film.pause()
@@ -50,7 +61,7 @@ function fail(message){
   start.onclick=()=>location.reload()
 }
 try{
- const {frameAssist}=await import('./corners.mjs')
+ const {frameAssist}=await import('./corners.mjs?v=sea1')
  const T=await import('three')
  const {MindARThree}=await import('./mindar-image-three.prod.js')
  if(!navigator.mediaDevices?.getUserMedia) throw Error('Open this link in Safari or Chrome over HTTPS to use the camera.')
@@ -64,8 +75,8 @@ try{
    const texture=new T.VideoTexture(film)
    texture.colorSpace=T.SRGBColorSpace
    const paint=new T.MeshBasicMaterial({map:texture,transparent:true,opacity:0})
-   ar=new MindARThree({container:$('#view'),imageTargetSrc:'./sections.mind',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
-   const assist=frameAssist(T,ar,paint,$('input:checked').value==='frame')
+   ar=new MindARThree({container:$('#view'),imageTargetSrc:evening?'./evening.mind':'./sections.mind',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
+   const assist=frameAssist(T,ar,paint,$('input:checked').value==='frame',evening)
    // Offsets use full-image
    // coordinates from top left, while Three uses a centred, y-up plane.
    const regions=[[0,0,1],[0,0,.6],[.4,0,.6],[0,.4,.6],[.4,.4,.6],[.2,.2,.6],[0,.4,.5],[.34,.57,.34]]
