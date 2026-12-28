@@ -2,7 +2,7 @@
 
 [Autumn Water](https://jprince8.github.io/Larums-Painting/) follows a woodland river through a minute of moving water, wind and wildlife, with sound.
 
-[Evening Passage](https://jprince8.github.io/Larums-Painting/evening.html) follows sailing junks at sunset. Watch the sails fill and the reflections break up in their wake. Listen for water against the hulls, timbers creaking and the flutter of canvas in a breeze.
+[Evening Passage](https://jprince8.github.io/Larums-Painting/evening.html) follows sailing junks at sunset. Gulls glide past drifting clouds as the boats roll independently. Listen for faint creaks and fluttering canvas beyond the wash of water.
 
 Click or tap a painting to start it, or focus it and press Enter or Space. Use the arrows near the screen edges or the left and right arrow keys to switch paintings. The frames turn sideways on portrait phones.
 
