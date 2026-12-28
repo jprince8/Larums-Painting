@@ -1,3 +1,4 @@
+import {breachTime} from './taps.mjs?v=cycle1'
 import * as T from 'three'
 import {eyeFromPose,vertex,riverDepth,seaDepth,reference,birchDepth,bankMargin} from './relief.mjs?v=banks1'
 
@@ -226,7 +227,7 @@ function valley(root,uniforms,[hidden,banks,landscape]){
 // far end, followed by a damped return at the boat's own roll period.
 function hullResponse(t,x,y,period,lift,tilt){
  const breachStretch=2.27
- const life=(t-60)/breachStretch-2.38;
+ const life=(t-breachTime)/breachStretch-2.38;
  if(life<0||life>8)return [0,0];
  const dx=(x+10)/4.25-177-6*life;
  const dy=(y-882)/4.25-1;
@@ -270,7 +271,7 @@ function fleet(root,uniforms,[ships,second,stays]){
  boat('Tender',[.15,.43,.21,.42],391,816,2.78,11,.059,{TENDER:1})
  const [rear,lead,tender]=motions,s=Math.sin
  return t=>{
-  const u=clamp(Math.min((t-4.5)/4.5,(92-t)/2),0,1),release=u*u*(3-2*u)
+  const u=clamp(Math.min((t-4.5)/4.5,(120-t)/2),0,1),release=u*u*(3-2*u)
   const follow=-15*s(.19*t)-9*s(.087*t)
   lead(t,follow,2.5*s(1.51*t)+.82*s(2.32*t),.008*s(1.51*t+.8)+.003*s(2.32*t),release)
   rear(t,follow-16+15*s(.235*t)-6*s(.081*t),2.2*s(1.57*t+1.1)+.9*s(2.41*t),.007*s(1.57*t+1.9)+.002*s(2.42*t),release)
@@ -296,7 +297,7 @@ async function breachLayer(root,uniforms){
   {...uniforms,image:{value:image}},{WHALE:1},[0,0,1,1])
  let last=-1
  return (seconds,now)=>{
-  const age=(seconds-60)/2.27
+  const age=(seconds-breachTime)/2.27
   layer.visible=age>-.25&&age<5.7
   if(!layer.visible||now-last<30)return
   last=now

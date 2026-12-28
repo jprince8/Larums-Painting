@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {flight,entry,leadIn} from './flight.mjs'
+import {flightClock} from './flight-clock.mjs'
+import {flight,entry,leadIn,duration} from './flight.mjs'
 import {flightSounds,soundEnd} from './flight-sounds.mjs'
 import {closeRobin} from './robin.mjs'
 import {touchdown} from './visit.mjs'
@@ -12,57 +13,56 @@ export function encounter(ar,parallax){
  const opening=new T.Matrix4(),eye=new T.Vector3(0,0,reference)
  const flat=new T.Vector3(0,0,reference)
  const oils=new T.TextureLoader().load(new URL('./impasto.webp',import.meta.url).href)
- let car,bird,audio,synth,next,age=null,last=null,paused=true
+ let car,bird,audio
  const sources=new Set()
- function silence(){
-  for(const source of sources)source.stop()
-  sources.clear()
- }
- function pause(){
-  paused=true
-  last=null
-  silence()
-  next=null
- }
- function resume(){
-  paused=false
-  last=null
-  if(audio)audio.resume().catch(()=>{})
- }
- function trigger(){
-  if(paused || age!==null)return
-  age=entry-leadIn
-  last=null
+ // Unlock Web Audio on Start camera, while the user gesture is active.
+ function unlock(){
   try{
    audio??=new AudioContext()
    audio.resume().catch(()=>{})
-   synth=flightSounds()
   }catch{} // The visual encounter can still play without Web Audio.
  }
- function sound(){
-  if(audio?.state!=='running'||!synth)return
-  if(next==null||next<audio.currentTime)next=audio.currentTime
-  while(next<audio.currentTime+.36){
-   const t=age+next-audio.currentTime
+ unlock()
+ const clock=flightClock({entry,leadIn,duration,soundEnd})
+ const {visits}=clock
+ function pause(){
+  clock.pause()
+  for(const source of sources)source.stop()
+  sources.clear()
+  for(const visit of visits)visit.next=null
+ }
+ function resume(){
+  clock.resume()
+  if(audio)audio.resume().catch(()=>{})
+ }
+ function trigger(){
+  unlock()
+  clock.trigger()
+ }
+ function sound(visit){
+  if(audio?.state!=='running')return
+  visit.synth??=flightSounds()
+  if(visit.next==null||visit.next<audio.currentTime)visit.next=audio.currentTime
+  while(visit.next<audio.currentTime+.36){
+   const t=visit.age+visit.next-audio.currentTime
    if(t>=soundEnd)break
    const buffer=audio.createBuffer(2,8000,32000)
-   synth(buffer.getChannelData(0),buffer.getChannelData(1),t)
+   visit.synth(buffer.getChannelData(0),buffer.getChannelData(1),t)
    const source=audio.createBufferSource()
    source.buffer=buffer
    source.connect(audio.destination)
    sources.add(source)
    source.onended=()=>sources.delete(source)
-   source.start(next)
-   next+=buffer.duration
+   source.start(visit.next)
+   visit.next+=buffer.duration
   }
  }
  function draw(now,overlay,plane){
-  if(paused||age===null||!overlay)return
-  const dt=last===null?0:(now-last)*.001
-  last=now
-  age+=dt
-  if(age>=soundEnd){age=null;silence();return}
-  sound()
+  if(!overlay)return
+  const dt=clock.advance(now)
+  if(dt===null||!visits.length)return
+  for(const visit of visits)sound(visit)
+  const {age}=visits[0]
   const pose=eyeFromPose(T,plane)
   if(pose)eye.lerp(pose,dt===0?1:1-Math.exp(-dt/.11))
   opening.multiplyMatrices(ar.camera.projectionMatrix,overlay.matrix)

@@ -26,16 +26,18 @@ The whale effects also use excerpts of *Flipper Slap* and *Vocals and wheeze-blo
 
 With all four corners on screen both modes use the current tracker position directly. For cropped views, smoothing depends on the projected size of the painting and how far the missing corners extend beyond the display. The green band detector can also use the highlight and shadow beside the opening when the green strip is hard to distinguish. Run `node tests/motion.mjs` to exercise shake, isolated jumps, camera pans, visibility and reacquisition.
 
-[View Evening Passage in AR](https://jprince8.github.io/Larums-Painting/ar/?painting=evening) uses a 92-second loop of the gallery animation and its sound. **Gold frame** looks for the dark groove just outside the opening. Select **Painting only** to compare or to try the [unframed reference](ar/evening.jpg) on another screen. The whale appears automatically about one minute in. Run `node tests/gilt.mjs` to check frame alignment.
+[View Evening Passage in AR](https://jprince8.github.io/Larums-Painting/ar/?painting=evening) uses a two-minute loop of the gallery animation and its sound. **Gold frame** looks for the dark groove just outside the opening. Select **Painting only** to compare or to try the [unframed reference](ar/evening.jpg) on another screen. Run `node tests/gilt.mjs` to check frame alignment.
 
-## Triple tap in AR
+## Automatic visits and triple tap
+
+In the gallery and both AR views, each encounter starts after 30 seconds of playback and repeats every two minutes. The engine starts at 30 seconds and the plane enters at about 40 seconds. The whale surfaces at about 34 seconds. A triple tap starts the same sequence early and resets the repeat timer.
 
 Once the animation is visible, tap the camera view three times in quick succession. This works in both Original and 3D parallax. Keep the frame in view. Losing tracking pauses the action until the painting returns.
 
 - **Autumn Water** starts with the sound of an approaching engine. The flypast enters from the left after about ten seconds. The [3D robin](https://jprince8.github.io/Larums-Painting/ar/robin-preview.mp4) lands on the lower frame about 47 seconds after the taps, then flies out towards the viewer at about 52 seconds. The preview uses a simulated camera.
 - **Evening Passage** gives you four seconds after the third tap before the [whale surfaces](https://jprince8.github.io/Larums-Painting/ar/breach-preview.mp4). If dolphins are still crossing, the whale waits until the last one dives. In 3D parallax the whale bends and rolls in front of the boats. Move sideways to see the flukes and flippers from different angles. The swell reaches the boats behind it in turn. In both AR views, heavier spray arcs past the sides and falls below the frame. Leave some wall visible beneath the painting to see it. Fine mist travels towards the lens for about three seconds. A few drops come into focus, hit the glass and drain towards the lower edge of the painting. The same timing applies in the gallery. The preview uses a simulated camera.
 
-Extra taps during an encounter are ignored. Run `node tests/taps.mjs` to check gesture timing and the whale's replay window.
+Extra taps during an encounter are ignored. Run `node tests/flight-clock.mjs` and `node tests/taps.mjs` to check gesture timing and the whale's replay window.
 
 The gallery and 3D view use the same articulated mesh. An original generated oil study supplies the surface texture. The spine bends with constant segment length, and the flippers move independently. Original AR plays the front view. In 3D, the phone projects the animal from the current eye position over the recorded water and reflection. Run `node tests/whale.mjs` to check the changing curvature and the order in which the head and tail cross the waterline. Run `node tests/spray.mjs` for gallery rotation and tilted AR views.
 
