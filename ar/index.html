@@ -24,7 +24,7 @@ input{position:absolute;opacity:0}
 <header hidden><span>Aim at the trees or river • Step back if needed</span></header>
 <main><small>LARUMS</small><h1>Autumn Water</h1>
 <p>Turn your phone sideways and point it at the painting. Sound starts with the animation. Use browser Back to leave. Your camera stays on this device.</p>
-<fieldset aria-label="Tracking method"><label><input type="radio" name="tracking" value="frame" checked>Frame assist</label><label><input type="radio" name="tracking" value="original">Painting only</label></fieldset>
+<fieldset aria-label="Tracking method"><label><input type="radio" name="tracking" value="frame" checked>Green band</label><label><input type="radio" name="tracking" value="original">Painting only</label></fieldset>
 <button id="start" disabled>Loading…</button><a style="color:inherit;padding:12px" href="../">Back to painting</a></main>
 <script type="module">
 const $=s=>document.querySelector(s),start=$('#start'),hint=$('header')
@@ -50,7 +50,7 @@ function fail(message){
   start.onclick=()=>location.reload()
 }
 try{
- const {frameAssist}=await import('./frame.mjs')
+ const {frameAssist}=await import('./green.mjs')
  const T=await import('three')
  const {MindARThree}=await import('./mindar-image-three.prod.js')
  if(!navigator.mediaDevices?.getUserMedia) throw Error('Open this link in Safari or Chrome over HTTPS to use the camera.')
