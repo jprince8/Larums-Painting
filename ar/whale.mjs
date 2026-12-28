@@ -1,4 +1,4 @@
-import {whaleModel,spine} from './humpback.mjs'
+import {whaleModel,spine} from './humpback.mjs?v=async1'
 // Local coordinates in the water plane. The same body mechanics, plume
 // and painted skin drive the gallery and the foreground AR mesh.
 export function whalePainter(sheet,original,hide){
@@ -20,7 +20,7 @@ export function whalePainter(sheet,original,hide){
 
  function pigment(x,y,w,h,left,top,width,height,opacity){
   g.save();g.clip();g.globalAlpha=opacity;
-  const k=original.naturalWidth/1610;
+  const k=(original.naturalWidth||original.width)/1610;
   g.drawImage(original,(x+55)*k,(y+55)*k,w*k,h*k,left,top,width,height);
   g.restore()
  }
@@ -163,7 +163,8 @@ export function whalePainter(sheet,original,hide){
   g.globalAlpha=1
  }
  function renderSheet(t,view){
-  g.setTransform(2.5,0,0,2.5,0,450);
+  const scale=sheet.width/360;
+  g.setTransform(scale,0,0,scale,0,180*scale);
   g.clearRect(0,-180,360,216);
   g.lineCap='round';
   function spray(front){

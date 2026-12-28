@@ -1,4 +1,5 @@
 import {breachTime} from './taps.mjs?v=fleet1'
+import {whaleFrames} from './whale-frames.mjs'
 import {fleetClock} from './fleet-clock.mjs'
 import * as T from 'three'
 import {eyeFromPose,vertex,riverDepth,seaDepth,reference,birchDepth,bankMargin} from './relief.mjs?v=banks1'
@@ -313,30 +314,28 @@ function fleet(root,uniforms,[ships,second,stays]){
 async function breachLayer(root,uniforms){
  const loader=new T.ImageLoader()
  const [{whalePainter},hide,paint]=await Promise.all([
-  import('./whale.mjs?v=runoff1'),loader.loadAsync('./humpback.webp'),loader.loadAsync('./evening.jpg')
+  import('./whale.mjs?v=async1'),loader.loadAsync('./humpback.webp'),loader.loadAsync('./evening.jpg')
  ])
  const sheet=document.createElement('canvas')
- sheet.width=900;sheet.height=540
+ sheet.width=720;sheet.height=432
  const {renderSheet}=whalePainter(sheet,paint,hide)
+ const draw=whaleFrames(sheet,paint,hide,renderSheet,new URL('./whale-worker.mjs',import.meta.url))
  const image=new T.CanvasTexture(sheet)
  image.generateMipmaps=false
  image.minFilter=T.LinearFilter
  const box=[-10/1500,(882-180*4.25)/1000,360*4.25/1500,216*4.25/1000]
  const layer=mesh(root,'Breaching humpback',box,1,1,()=>seaDepth(750,882),
   {...uniforms,image:{value:image}},{WHALE:1},[0,0,1,1])
- let last=-1
- return (seconds,now)=>{
+ return seconds=>{
   const age=(seconds-breachTime)/2.27
   layer.visible=age>-.25&&age<5.7
-  if(!layer.visible||now-last<30)return
-  last=now
+  if(!layer.visible)return
   const eye=uniforms.eye.value
-  renderSheet(age,{x:eye.x/eye.z,y:eye.y/eye.z})
-  image.needsUpdate=true
+  if(draw(age,{x:eye.x/eye.z,y:eye.y/eye.z}))image.needsUpdate=true
  }
 }
 
-export async function makeRelief(evening,texture,parallax=true){
+export async function makeRelief(evening,texture){
  const group=new T.Group()
  const loader=new T.TextureLoader()
  const assets=await Promise.all((evening?['ships','second','stays']:['underpaint','banks','valley']).map(name=>
@@ -347,7 +346,7 @@ export async function makeRelief(evening,texture,parallax=true){
  const whale=evening?await breachLayer(group,uniforms):null
  let last=0
  function update(plane,now,opacity){
-  const pose=parallax&&eyeFromPose(T,plane)
+  const pose=eyeFromPose(T,plane)
   if(pose){
    const dt=now-last
    eye.lerp(pose,dt>400?1:1-Math.exp(-dt/95))

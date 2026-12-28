@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {flightClock} from './flight-clock.mjs'
-import {flight,entry,leadIn,duration} from './flight.mjs'
-import {flightSounds,soundEnd} from './flight-sounds.mjs'
+import {flight,entry,leadIn,duration} from './flight.mjs?v=budget1'
+import {flightSounds,soundEnd} from './flight-sounds.mjs?v=budget1'
 import {closeRobin} from './robin.mjs'
 import {touchdown} from './visit.mjs'
 import {eyeFromPose,reference} from './relief.mjs?v=banks1'
@@ -42,11 +42,14 @@ export function encounter(ar,parallax){
  function sound(visit){
   if(audio?.state!=='running')return
   visit.synth??=flightSounds()
-  if(visit.next==null||visit.next<audio.currentTime)visit.next=audio.currentTime
-  while(visit.next<audio.currentTime+.36){
-   const t=visit.age+visit.next-audio.currentTime
-   if(t>=soundEnd)break
-   const buffer=audio.createBuffer(2,8000,32000)
+  // Use a fixed deadline. Chasing the moving audio clock can starve
+  // tracking indefinitely when synthesis is slower than playback.
+  const now=audio.currentTime
+  if(visit.next==null||visit.next<now)visit.next=now
+  if(visit.next<now+.24){
+   const t=visit.age+visit.next-now
+   if(t>=soundEnd)return
+   const buffer=audio.createBuffer(2,4096,32000)
    visit.synth(buffer.getChannelData(0),buffer.getChannelData(1),t)
    const source=audio.createBufferSource()
    source.buffer=buffer

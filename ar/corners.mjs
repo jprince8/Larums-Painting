@@ -199,7 +199,7 @@ export function frameAssist(T,ar,paint,useBand=true,gilt=false,relief=null){
   // be applied to a different pose until the next scheduled readback.
   const changed=gilt&&whole&&sampled&&q.some((p,i)=>distance(p,sampled[i])>3)
   // Skip pixel readback when the visible camera area is all canvas.
-  if(useBand&&(!last||now-last>=110||changed)){
+  if(useBand&&(!last||now-last>=110||(changed&&now-last>=65))){
    sampled=q
    last=now
    const near=q.some((p,i)=>{

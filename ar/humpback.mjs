@@ -37,8 +37,8 @@ function section(s){
 }
 const ribs=Array.from({length:171},(_,i)=>section(i-90))
 export function whaleModel(hide){
- const canvas=document.createElement('canvas')
- canvas.width=900;canvas.height=540
+ const canvas=typeof document==='undefined'?new OffscreenCanvas(720,432):document.createElement('canvas')
+ canvas.width=720;canvas.height=432
  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,depth:true})
  if(!gl)throw Error('Cannot open the whale renderer')
  const program=gl.createProgram()
@@ -105,7 +105,7 @@ export function whaleModel(hide){
   }
   vertices+=(length+1)*sides
  }
- tube(170,40)
+ tube(85,32)
  for(let j=0;j<2;j++){tube(34,12);tube(24,12)}
  tube(12,10)
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
@@ -126,11 +126,11 @@ export function whaleModel(hide){
  return (t,view)=>{
   const path=spine(t)
   k=0
-  for(let i=0;i<=170;i++){
+  for(let i=0;i<=170;i+=2){
    const [r,u,top,bottom]=ribs[i]
    const slope=(ribs[Math.max(0,i-1)][0]-ribs[Math.min(170,i+1)][0])*.5
-   for(let j=0;j<40;j++){
-    const a=j*Math.PI/20,y=Math.sin(a),z=Math.cos(a)
+   for(let j=0;j<32;j++){
+    const a=j*Math.PI/16,y=Math.sin(a),z=Math.cos(a)
     const pleat=y>0&&i>68?.39*Math.sin(24*a+i*.025)*y:0
     point(path[i],0,y*(r+pleat),z*r*.91,slope,y,z,u,top+(bottom-top)*(.5+.5*y))
    }

@@ -44,12 +44,13 @@ export function flight(renderer,oilMap,opening,eye){
  const stage=new T.Scene(),car=new T.Group();
  stage.add(car);
  // Sample the finished frame so the occlusion follows wind and fine twigs.
+ const origin=new T.Vector2(),centre=new T.Vector3()
  const frame={value:null},returning={value:false};
  const ridge=new T.DataTexture(Float32Array.from({length:900},(_,x)=>skyline(x)),900,1,T.RedFormat,T.FloatType);
  ridge.needsUpdate=true;
  const localFromWorld=new T.Matrix4();
  const paint=new T.ShaderMaterial({
-  uniforms:{frame,returning,localFromWorld:{value:localFromWorld},oils:{value:oilMap},
+  uniforms:{frame,origin:{value:origin},returning,localFromWorld:{value:localFromWorld},oils:{value:oilMap},
    opening:{value:opening},eye:{value:eye},ridge:{value:ridge}},
   vertexShader:`varying vec4 clip; varying vec3 n,modelPoint; varying vec2 aperture;
    uniform mat4 localFromWorld,opening;
@@ -65,14 +66,14 @@ export function flight(renderer,oilMap,opening,eye){
     gl_Position=opening*vec4(aperture,0.,1.);
     gl_Position.z=gl_Position.w*clip.w/500.;
    }`,
-  fragmentShader:`uniform sampler2D frame,ridge,oils;
+  fragmentShader:`uniform sampler2D frame,ridge,oils; uniform vec2 origin;
    varying vec2 aperture;
    uniform bool returning;
    varying vec4 clip; varying vec3 n,modelPoint;
    void main(){
     vec2 uv=.5+.5*clip.xy/clip.w;
     if(max(abs(aperture.x),abs(aperture.y))>.5)discard;
-    vec3 bg=texelFetch(frame,ivec2(gl_FragCoord.xy),0).rgb;
+    vec3 bg=texelFetch(frame,clamp(ivec2(gl_FragCoord.xy-origin),ivec2(0),textureSize(frame,0)-1),0).rgb;
     float x=uv.x*900.,y=(1.-uv.y)*600.;
     float tooth=texture2D(oils,uv*vec2(.7,.9)).r-.5;
     if(returning && x<622.){
@@ -129,12 +130,25 @@ export function flight(renderer,oilMap,opening,eye){
   car.rotation.set(bank,-Math.atan2(v.z,v.x),Math.asin(v.y),'YZX');
   car.updateMatrixWorld();localFromWorld.copy(car.matrixWorld).invert();
   returning.value=t>16;
-  const {width,height}=renderer.domElement;
+  // Project the aircraft centre through the same opening as the vertex
+  // shader. Only the branches in this neighbourhood can occlude it.
+  camera.updateMatrixWorld()
+  centre.copy(p).project(camera)
+  const d=.043+.017*T.MathUtils.smoothstep(-p.z,130,300)
+  const scale=.5*(1+d/1.1)*eye.z/(eye.z+d)
+  centre.set(centre.x*scale+eye.x*d/(eye.z+d),centre.y*scale+1.5*eye.y*d/(eye.z+d),0)
+  centre.applyMatrix4(opening)
+  const {width:w,height:h}=renderer.domElement
+  const size=Math.max(256,Math.ceil(Math.max(w,h)/4))
+  const width=Math.min(w,size),height=Math.min(h,size)
   if(frame.value?.image.width!==width||frame.value.image.height!==height){
-   frame.value?.dispose();
-   frame.value=new T.FramebufferTexture(width,height);
+   frame.value?.dispose()
+   frame.value=new T.FramebufferTexture(width,height)
   }
-  renderer.copyFramebufferToTexture(new T.Vector2(0,0),frame.value);
+  const x=(centre.x+1)*w/2,y=(centre.y+1)*h/2
+  origin.set(T.MathUtils.clamp(Math.round(x-width/2),0,w-width),
+             T.MathUtils.clamp(Math.round(y-height/2),0,h-height))
+  renderer.copyFramebufferToTexture(origin,frame.value)
   renderer.render(stage,camera);
  };
 }
