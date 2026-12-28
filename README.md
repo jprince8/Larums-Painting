@@ -27,3 +27,11 @@ The whale effects also use excerpts of *Flipper Slap* and *Vocals and wheeze-blo
 With all four corners on screen both modes use the current tracker position directly. For cropped views, smoothing depends on the projected size of the painting and how far the missing corners extend beyond the display. The green band detector can also use the highlight and shadow beside the opening when the green strip is hard to distinguish. Run `node tests/motion.mjs` to exercise shake, isolated jumps, camera pans, visibility and reacquisition.
 
 [View Evening Passage in AR](https://jprince8.github.io/Larums-Painting/ar/?painting=evening) uses a 92-second loop of the gallery animation and its sound. **Gold frame** looks for the dark groove just outside the opening. Select **Painting only** to compare or to try the [unframed reference](ar/evening.jpg) on another screen. The whale appears automatically about one minute in. Triple tap remains a feature of the interactive gallery page. Run `node tests/gilt.mjs` to check frame alignment.
+
+## 3D parallax
+
+On the camera start screen, choose **3D parallax** for [Autumn Water](https://jprince8.github.io/Larums-Painting/ar/) or [Evening Passage](https://jprince8.github.io/Larums-Painting/ar/?painting=evening). Keep the frame in view and take a small step sideways. **Original** remains the default. Either view works with frame assistance or painting-only tracking.
+
+The [12-second preview](https://jprince8.github.io/Larums-Painting/ar/parallax-preview.mp4) moves the virtual viewpoint over a paused moment in each scene. The live version includes motion and sound.
+
+The scenes have shallow depth. The camera position is estimated relative to the whole canvas, including when a detail is recognised. The viewer looks through the measured opening at a stepped river and separate birch banks, or at three independently moving vessels over the sea. Hidden areas are inferred from neighbouring paint. The view is limited at steep angles. The sea recording for this mode starts on the open water without the original reveal. Run `node tests/relief.mjs` to check projection, depth and crop coordinates.

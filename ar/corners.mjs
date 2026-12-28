@@ -157,13 +157,13 @@ export function quad(T,[a,b,c,d]){
 
 // MindAR centres a cover-sized camera feed behind the WebGL canvas.
 // Keep measurements in the uncropped camera frame until the final projection.
-export function frameAssist(T,ar,paint,useBand=true,gilt=false){
+export function frameAssist(T,ar,paint,useBand=true,gilt=false,relief=null){
  const smooth=visibleMotion()
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true})
  // Three flips face winding for a reflected model matrix. The clip-space
  // transform already accounts for the image y axis, so draw either winding.
  paint.side=T.DoubleSide
- const overlay=new T.Mesh(new T.PlaneGeometry(1,1),paint)
+ const overlay=relief?.group??new T.Mesh(new T.PlaneGeometry(1,1),paint)
  overlay.matrixAutoUpdate=overlay.frustumCulled=overlay.visible=false
  ar.scene.add(overlay)
  const local=new T.Matrix4().set(1,0,0,.5, 0,-1,0,.5, 0,0,1,0, 0,0,0,1)
@@ -228,6 +228,7 @@ export function frameAssist(T,ar,paint,useBand=true,gilt=false){
   if(!goal&&correction.every(p=>Math.hypot(p.x,p.y)<.2)){correction=null}
   const points=stable.map((p,i)=>({x:(p.x+(correction?.[i].x??0)-w/2)/sx,y:(h/2-p.y-(correction?.[i].y??0))/sy}))
   overlay.matrix.copy(ar.camera.projectionMatrixInverse).multiply(quad(T,points)).multiply(local)
+  relief?.update(plane,now,paint.opacity)
   overlay.matrixWorldNeedsUpdate=true
   overlay.visible=true
   plane.visible=false
