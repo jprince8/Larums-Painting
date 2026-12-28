@@ -5,7 +5,7 @@ const size=v=>Math.max(...v.map(p=>Math.hypot(p.x,p.y)))
 const add=(a,v,k)=>a.map((p,i)=>({x:p.x+k*v[i].x,y:p.y+k*v[i].y}))
 export function motionFilter(){
  let position,observed,velocity,last,token,pending,scale
- return (points,time,sample,span)=>{
+ return (points,time,sample,span,reach=1)=>{
   if(!points){position=null;return}
   const dt=time-last
   if(!position||dt>300||scale!==span){
@@ -29,11 +29,11 @@ export function motionFilter(){
   const tolerance=(.018+.00026*dt)*(1.85-1.25*near)
   const predicted=add(position,velocity,Math.min(dt,70))
   const residual=delta(points,predicted)
-  const error=size(residual)/span
+  const error=size(residual)/(span*reach)
   // Allow more travel between slow tracker updates. A second reading
   // close to the candidate or continuing in its direction confirms a pan.
-  const movement=size(delta(points,observed))/span
-  if(error>tolerance && movement>.019-.010*near && error>size(velocity)*dt*1.05/span){
+  const movement=size(delta(points,observed))/(span*reach)
+  if(error>tolerance && movement>.019-.010*near && error>size(velocity)*dt*1.05/(span*reach)){
    const step=delta(points,position)
    const consistent=pending && size(delta(points,pending))<.8*size(step)
    if(!consistent){

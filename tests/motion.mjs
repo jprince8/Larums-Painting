@@ -43,3 +43,24 @@ const far=range(360),mid=range(720),near=range(1080)
 assert.ok(far.jitter>mid.jitter && mid.jitter>near.jitter)
 assert.ok(far.first>near.first+15)
 assert.ok(Math.abs(near.end-330)<15)
+
+import {visibleMotion} from '../ar/corners.mjs'
+const view=visibleMotion()
+const camera=x=>view(square(x),time+=33,{},960,720,480,360)
+let time=0
+camera(50)
+assert.deepEqual(camera(300),square(300))
+assert.deepEqual(camera(14),square(14))
+camera(-100)
+assert.deepEqual(camera(-220),square(-100))
+assert.deepEqual(camera(80),square(80))
+// A covered camera feed extends beyond the visible browser window.
+view(square(50),time+=33,{},960,720,300,360)
+assert.deepEqual(view(square(10),time+=33,{},960,720,300,360),square(50))
+
+const corner=visibleMotion()
+const enlarged=x=>square(0).map(p=>({x:p.x*5+x,y:p.y*5+50}))
+corner(enlarged(50),0,{},960,720,480,360)
+const jitter=corner(enlarged(65),33,{},960,720,480,360)
+assert.ok(jitter[0].x<56)
+assert.deepEqual(corner(square(200),66,{},960,720,480,360),square(200))

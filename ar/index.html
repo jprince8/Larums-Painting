@@ -50,7 +50,7 @@ function fail(message){
   start.onclick=()=>location.reload()
 }
 try{
- const {frameAssist}=await import('./stabilized.mjs')
+ const {frameAssist}=await import('./corners.mjs')
  const T=await import('three')
  const {MindARThree}=await import('./mindar-image-three.prod.js')
  if(!navigator.mediaDevices?.getUserMedia) throw Error('Open this link in Safari or Chrome over HTTPS to use the camera.')
