@@ -23,3 +23,5 @@ The whale effects also use excerpts of *Flipper Slap* and *Vocals and wheeze-blo
 [View Autumn Water in AR](https://jprince8.github.io/Larums-Painting/ar/) on a phone in landscape. Tap Start camera and frame the original painting or the [reference image](ar/target.jpg) on a second screen. Recognition runs on the device using MindAR 1.2.5 and Three.js 0.160.0. The one-minute film uses an earlier animation export. Sound is enabled by default. Use browser Back to return to the gallery.
 
 **Green band** looks for the flat painted strip between the gold rails on the original Autumn Water frame. Each visible side can refine the alignment independently. The correction fades when there is too little frame in view. **Painting only** uses the painting detail alone. Both modes keep camera images on the device.
+
+Both modes estimate viewing distance using the longer projected side height of the full painting. Motion smoothing increases gradually from 60% to 140% of the camera's shorter dimension. A sudden large displacement needs a second consistent tracker reading. Run `node tests/motion.mjs` to exercise shake, isolated jumps, camera pans and reacquisition.

@@ -50,7 +50,7 @@ function fail(message){
   start.onclick=()=>location.reload()
 }
 try{
- const {frameAssist}=await import('./green.mjs')
+ const {frameAssist}=await import('./stabilized.mjs')
  const T=await import('three')
  const {MindARThree}=await import('./mindar-image-three.prod.js')
  if(!navigator.mediaDevices?.getUserMedia) throw Error('Open this link in Safari or Chrome over HTTPS to use the camera.')
@@ -65,7 +65,7 @@ try{
    texture.colorSpace=T.SRGBColorSpace
    const paint=new T.MeshBasicMaterial({map:texture,transparent:true,opacity:0})
    ar=new MindARThree({container:$('#view'),imageTargetSrc:'./sections.mind',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
-   const assist=$('input:checked').value==='frame'?frameAssist(T,ar,paint):null
+   const assist=frameAssist(T,ar,paint,$('input:checked').value==='frame')
    // Offsets use full-image
    // coordinates from top left, while Three uses a centred, y-up plane.
    const regions=[[0,0,1],[0,0,.6],[.4,0,.6],[0,.4,.6],[.4,.4,.6],[.2,.2,.6],[0,.4,.5],[.34,.57,.34]]
@@ -76,27 +76,6 @@ try{
     plane.position.set((.5-x-size/2)/size,(y+size/2-.5)*2/(3*size),0)
     plane.visible=false
     anchor.group.add(plane)
-    // Filter small changes in projected position. Let deliberate camera
-    // movements through quickly and reset completely on reacquisition.
-    const last=new T.Matrix4(), a=new T.Vector3(), b=new T.Vector3()
-    let previous=0
-    anchor.onTargetUpdate=()=>{
-     if(!anchor.visible || active!==plane){previous=0;return}
-     const now=performance.now(), pose=anchor.group.matrix
-     if(previous && now-previous<200){
-      let delta=0
-      for(const x of [-.5,.5])for(const y of [-1/3,1/3]){
-       a.set(x,y,0).applyMatrix4(last).project(ar.camera)
-       b.set(x,y,0).applyMatrix4(pose).project(ar.camera)
-       delta=Math.max(delta,Math.hypot(a.x-b.x,a.y-b.y))
-      }
-      const tau=65/(1+(delta/.036)**2)
-      const keep=Math.exp(-(now-previous)/tau)
-      for(let k=0;k<16;k++)pose.elements[k]+=keep*(last.elements[k]-pose.elements[k])
-     }
-     last.copy(pose)
-     previous=now
-    }
     anchor.onTargetFound=()=>{
      if(active) active.visible=false
      active=plane
@@ -120,7 +99,7 @@ try{
    hint.hidden=found
    ar.renderer.setAnimationLoop(()=>{
     if(found && film.readyState>=2) paint.opacity=Math.min(1,paint.opacity+.05)
-    assist?.(active,performance.now())
+    assist(active,performance.now())
     ar.renderer.render(ar.scene,ar.camera)
    })
   }catch(e){fail(e?.message || 'Allow camera access in your browser and try again.')}
