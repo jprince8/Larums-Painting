@@ -283,7 +283,7 @@ function fleet(root,uniforms,[ships,second,stays]){
 async function breachLayer(root,uniforms){
  const loader=new T.ImageLoader()
  const [{whalePainter},hide,paint]=await Promise.all([
-  import('./whale.mjs'),loader.loadAsync('./humpback.webp'),loader.loadAsync('./evening.jpg')
+  import('./whale.mjs?v=runoff1'),loader.loadAsync('./humpback.webp'),loader.loadAsync('./evening.jpg')
  ])
  const sheet=document.createElement('canvas')
  sheet.width=900;sheet.height=540

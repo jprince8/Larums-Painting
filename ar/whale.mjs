@@ -1,4 +1,4 @@
-import {whaleModel} from './humpback.mjs'
+import {whaleModel,spine} from './humpback.mjs'
 // Local coordinates in the water plane. The same body mechanics, plume
 // and painted skin drive the gallery and the foreground AR mesh.
 export function whalePainter(sheet,original,hide){
@@ -123,6 +123,45 @@ export function whalePainter(sheet,original,hide){
    g.globalAlpha=1;
   }
  }
+ // Each clump leaves the flank once. Save the launch position and a
+ // fraction of its velocity so it can fall freely as the whale rolls away.
+ seed=312
+ const beads=[]
+ for(let j=0;j<60;j++){
+  const index=42+Math.floor(rand()*109)
+  const start=.31+(150-index)*.008+.48*rand()
+  const p=spine(start)[index],q=spine(start+.02)[index]
+  const radius=10+9*Math.sin((index-42)/108*PI)
+  const x=p.x-radius*p.d, y=p.y+radius*p.c
+  if(y>=0)continue
+  const vx=19*(q.x-p.x)+16*rand()-8
+  const vy=15*(q.y-p.y)+14*rand()
+  for(let k=0;k<7;k++){
+   beads.push({x:x+4*rand()-2,y:y+4*rand()-2,z:12*rand()-6,
+    vx:vx+11*rand()-5,vy:vy+14*rand()-7,at:start+rand()*.09,
+    size:.26+.72*rand()**3,opacity:.33+.53*rand()})
+  }
+ }
+ function runoff(t,view){
+  // Match the view basis of the mesh. The water breaks into small
+  // tapered flecks with short motion trails behind the animal.
+  const ex=view?.x||0,ey=-(view?.y||0)
+  const side=Math.hypot(1,ex),depth=Math.hypot(side,ey)
+  for(const d of beads){
+   const dt=t-d.at
+   if(dt<0||dt>1.1)continue
+   const x=d.x-155+d.vx*dt, y=d.y+dt*(d.vy+105*dt)
+   const z=(ex*x+ey*y+d.z)/depth
+   const w=1-z/400
+   const px=155+(x-ex*d.z)/(side*w)
+   const py=(y*depth-ey*z)/(side*w)
+   if(py>=0)continue
+   g.globalAlpha=d.opacity*clip(dt*9)*clip(-py/6)
+   const len=Math.min(3.1,Math.abs(d.vy+210*dt)*.013)
+   line([[px-d.vx*.013,py-len],[px,py]],'#fce9c9',d.size)
+  }
+  g.globalAlpha=1
+ }
  function renderSheet(t,view){
   g.setTransform(2.5,0,0,2.5,0,450);
   g.clearRect(0,-180,360,216);
@@ -138,24 +177,10 @@ export function whalePainter(sheet,original,hide){
    seed=312;
    g.save();g.beginPath();g.rect(0,-180,360,180);g.clip();
    whale??=whaleModel(hide)
-   const {canvas,path}=whale(t,view)
+   runoff(t,view)
+   const {canvas}=whale(t,view)
    g.drawImage(canvas,0,-180,360,216)
    g.restore();
-   // Heavy curtains cling to the rising flank before folding back.
-   for(let k=0;k<19;k++){
-    const start=.42+k*.052,dt=t-start;
-    if(dt<0||dt>1.03)continue;
-    const body=path[146-k*6];
-    const h=16;
-    const py=body.y+h*body.c+dt*(8+66*dt);
-    if(py>=0)continue;
-    const px=body.x-h*body.d+dt*16;
-    const r=1.5+sin(k*5);
-    g.globalAlpha=clip(dt*8)*clip(-py/9)*.33;
-    line([[px-r,py],[px+r,py-1],[px+2,py*.5],[px+4,0],[px-2,0],[px-1,py*.68]],'#ecdbb9');
-    line([[px+r,py],[px+2,py*.63],[px+3,py*.32]],'#fff1d2',.78);
-    g.globalAlpha=1;
-   }
   }
   spray(1);
 

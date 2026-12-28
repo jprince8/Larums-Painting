@@ -1,5 +1,10 @@
-// Coordinates start on the moving water. Once a drop hits the glass,
-// its position and the direction of gravity belong to the screen.
+// Measure gravity through the same projection that places the waterline.
+// This also covers a sideways gallery and a rolled AR camera.
+export function paintingDown(project){
+ const [x,y]=project(.5,.25),[bx,by]=project(.5,.75)
+ const length=Math.hypot(bx-x,by-y)
+ return Number.isFinite(length)&&length>1e-6?[(bx-x)/length,(by-y)/length]:[0,1]
+}
 export function sprayLens(){
  const lens=document.createElement('canvas')
  lens.setAttribute('aria-hidden','true')
@@ -36,12 +41,17 @@ export function sprayLens(){
    launch:5.42+.84*rand(),flight:.54+.63*rand(),height:.18+.48*rand(),
    size,sticks:i<84,delay:.2+rand()*3,rate:.04+.115*size,phase:rand()*7}
  })
- const clear=()=>{lens.hidden=true}
+ let last=-1
+ const clear=()=>{lens.hidden=true;last=-1}
  function update(t,project,width=innerWidth,height=innerHeight){
   if(!(t>5.42&&t<21.5)||!project)return clear()
   const scale=Math.min(2,devicePixelRatio,1800/Math.max(width,height))
   const w=Math.round(width*scale),h=Math.round(height*scale)
-  if(w!==lens.width||h!==lens.height){lens.width=w;lens.height=h}
+  if(w!==lens.width||h!==lens.height){lens.width=w;lens.height=h;last=-1}
+  const [gx,gy]=paintingDown(project)
+  const fall=Math.hypot(width*gx,height*gy)
+  const reset=last<0||t<last
+  last=t
   lens.hidden=false
   ctx.setTransform(scale,0,0,scale,0,0)
   ctx.clearRect(0,0,width,height)
@@ -53,30 +63,37 @@ export function sprayLens(){
    const p=elapsed/d.flight
    const r=unit*.028*d.size
    const x=d.x*width,y=d.y*height
+   if(reset)d.travel=0
    if(p<1){
     const [sx,sy]=project(d.u,d.v)
     // Acceleration towards the lens magnifies the front of the spray.
     const k=p/(2.6-1.6*p)
     const dx=x-sx,dy=y-sy
-    const a=4*height*d.height
+    const a=4*fall*d.height,arc=a*k*(1-k),slope=a*(1-2*k)
     const radius=r*(.14+.86*k)
     ctx.globalAlpha=cap(p*6)*.8*(d.sticks?1:cap((1-p)*5))
     ctx.fillStyle=p<.6?'#ffedd2':'#e0f1f5'
     ctx.beginPath()
-    ctx.ellipse(sx+k*dx,sy+k*dy-a*k*(1-k),radius*(2.9-1.9*k),radius*.58,
-     Math.atan2(dy-a*(1-2*k),dx),0,Math.PI*2)
+    ctx.ellipse(sx+k*dx-gx*arc,sy+k*dy-gy*arc,radius*(2.9-1.9*k),radius*.58,
+     Math.atan2(dy-gy*slope,dx-gx*slope),0,Math.PI*2)
     ctx.fill()
     continue
    }
    if(!d.sticks)continue
    const age=elapsed-d.flight
    const drain=Math.max(0,age-d.delay)
-   const distance=height*d.rate*drain*drain/(drain+2.3)
-   const yy=y+distance
-   const drift=a=>x+r*.47*(Math.sin(d.phase+.021*a)-Math.sin(d.phase))
-   const xx=drift(distance)
+   // Accumulate only new travel along gravity. A small change in tracked
+   // angle must never swing the entire previous path across the glass.
+   const travel=d.rate*drain*drain/(drain+2.3)
+   if(!d.travel){d.travel=0;d.dx=0;d.dy=0;d.distance=0}
+   const step=fall*(travel-d.travel)
+   d.travel=travel
+   d.dx+=gx*step;d.dy+=gy*step;d.distance+=step
+   const distance=d.distance
    const tail=Math.min(distance,9*r)
-   if(yy-tail>height+r)continue
+   const drift=a=>r*.47*(Math.sin(d.phase+.021*a)-Math.sin(d.phase))
+   // Draw the trail, elongated bead and highlights in painting coordinates.
+   ctx.setTransform(scale*gy,-scale*gx,scale*gx,scale*gy,scale*(x+d.dx),scale*(y+d.dy))
    const opacity=cap((21.5-t)/2)*(.63+.34*d.size)
    if(tail>2){
     ctx.lineCap='round'
@@ -85,12 +102,13 @@ export function sprayLens(){
     for(let i=0;i<9;i++){
      ctx.globalAlpha=.19*opacity*(1-i/9)
      const a=distance-tail*i/9,b=a-tail/9
-     ctx.beginPath();ctx.moveTo(drift(a),y+a);ctx.lineTo(drift(b),y+b);ctx.stroke()
+     ctx.beginPath();ctx.moveTo(drift(a),a-distance);ctx.lineTo(drift(b),b-distance);ctx.stroke()
     }
    }
    const rx=r*(1+.42*Math.exp(-age*14)),ry=r*(1+.55*cap(drain))
    ctx.globalAlpha=opacity
-   ctx.drawImage(bead,xx-rx,yy-ry,2*rx,2*ry)
+   ctx.drawImage(bead,drift(distance)-rx,-ry,2*rx,2*ry)
+   ctx.setTransform(scale,0,0,scale,0,0)
   }
   ctx.globalAlpha=1
  }
