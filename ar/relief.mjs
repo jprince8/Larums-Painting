@@ -18,6 +18,18 @@ export const reference=1.1
 export function vertex(x,y,d){
  return [(x-.5)*(1+d/reference),(.5-y)*(2/3)*(1+d/reference),-d]
 }
+// The near trees stand in front of the reference plane. Extend their
+// banks beyond the aperture, receding toward the valley and waterline.
+export const bankMargin=.15
+export function birchDepth(u,v,left){
+ const x=u*900,y=v*600
+ const trunks=left?[44,111+28*clamp(1-y/300,0,1)]:[732,832]
+ const bark=Math.min(...trunks.map(center=>Math.abs(center-x)))
+ const crown=Math.sin(x*.035+y*.016)*Math.sin(y*.041)
+ const across=clamp(((left?x:900-x)-110)/295,0,1)
+ const reach=1-across*across*(3-2*across)
+ return -.002-.095*reach+.002*crown-.006*Math.exp(-(bark*bark)/800)
+}
 export function riverDepth(x,y){
  // Stepped river: pool elevations 1.30, .65 and 0, camera height 3.6 m,
  // focal length 820 on the 900 x 600 study. Drops share their lip depth.

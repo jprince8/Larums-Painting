@@ -116,7 +116,7 @@ try{
    })
    // Unlock playback during the Start tap, before async camera permission.
    film.play().then(()=>{if(!found)film.pause()}).catch(()=>{})
-   const relief=useDepth?await (await import('./parallax.mjs?v=sky2')).makeRelief(evening,texture):null
+   const relief=useDepth?await (await import('./parallax.mjs?v=sky3')).makeRelief(evening,texture):null
    const assist=frameAssist(T,ar,paint,band,evening,relief)
    await ar.start()
    $('main').hidden=true
