@@ -15,3 +15,7 @@ Freesound [CC0](https://creativecommons.org/publicdomain/zero/1.0/) recordings, 
 - [WavesOnTheShore.wav](https://freesound.org/people/richardemoore/sounds/260263/) by richardemoore, recorded beside a boat launch dock
 - [LargeWoodenShip.mp3](https://freesound.org/people/PimFeijen/sounds/195193/) by PimFeijen, wooden creaks and sea
 - [Waving Flag.wav](https://freesound.org/people/Chelly01/sounds/541088/) by Chelly01 and [flag.wav](https://freesound.org/people/GeorgeHopkins/sounds/448975/) by GeorgeHopkins, fabric used for the sails
+- [Large Splash](https://freesound.org/people/roboroo/sounds/436792/) by roboroo
+- [Crashing Waves into Rocks 3](https://freesound.org/people/amholma/sounds/376794/) by amholma
+
+The whale effects also use excerpts of *Flipper Slap* and *Vocals and wheeze-blow*, recorded by NPS / C. Gabriele in [Glacier Bay National Park and Preserve](https://www.nps.gov/glba/learn/nature/soundclips.htm). The mix combines filtered humpback sounds with the water recordings above. It recreates the breach from separate recordings.
