@@ -67,6 +67,14 @@ void main(){
  st.x+=.017*(1.-smoothstep(0.,.14,st.x))-.017*smoothstep(.86,1.,st.x);
  #endif
  vec4 color=texture2D(image,st);
+ #ifdef WHALE
+ vec2 flow=vec2(st.x,st.y+.15*seconds);
+ float foam=sin(flow.y*153.+5.*cos(flow.x*167.));
+ float wet=smoothstep(65.2,65.8,seconds)*(1.-smoothstep(68.,71.,seconds));
+ color.rgb=mix(color.rgb,vec3(.81,.57,.39),.095);
+ color.rgb+=.035*wet*foam;
+ color.a*=.98-.36*wet*(1.-smoothstep(.13,.25,st.y));
+ #endif
  #ifdef RIVER
  vec4 hidden=texture2D(plate,st);
  vec2 p=vec2(st.x,1.-st.y)*vec2(900.,600.);
@@ -220,16 +228,17 @@ function hullResponse(t,x,y,period,lift,tilt){
  const breachStretch=2.27
  const life=(t-60)/breachStretch-2.38;
  if(life<0||life>8)return [0,0];
- const dx=(x-132)/2.86-177-6*life;
- const dy=(y-711)/2.86-1;
+ const dx=(x+10)/4.25-177-6*life;
+ const dy=(y-882)/4.25-1;
  const distance=Math.hypot(.32*dx,1.42*dy);
  const edge=distance-20-14*life;
- const speed=14+6*.32*.32*dx/distance;
+ const speed=14+6*.32*.32*dx/Math.max(.001,distance);
  const phase=-edge/speed*breachStretch;
  if(phase< -1.7||phase>8)return [0,0];
  const ramp=Math.min(1,Math.max(0,(phase+1.7)/1.7));
  const fade=phase<0?ramp*ramp*(3-2*ramp):Math.exp(-.39*phase);
- const settle=Math.min(1,(8-phase)/2);
+ const onset=Math.min(1,Math.max(0,(life-.28)/.42));
+ const settle=Math.min(1,(8-phase)/2)*onset*onset*(3-2*onset);
  const angle=2*Math.PI*phase/period;
  return [-lift*fade*settle*Math.cos(angle),-Math.sign(dx)*tilt*fade*settle*Math.sin(angle)];
 }
@@ -269,6 +278,34 @@ function fleet(root,uniforms,[ships,second,stays]){
  }
 }
 
+// Resolve the curved body and its self-occlusion from the tracked eye
+// before compositing the spray at the same waterline as the reflection.
+async function breachLayer(root,uniforms){
+ const loader=new T.ImageLoader()
+ const [{whalePainter},hide,paint]=await Promise.all([
+  import('./whale.mjs'),loader.loadAsync('./humpback.webp'),loader.loadAsync('./evening.jpg')
+ ])
+ const sheet=document.createElement('canvas')
+ sheet.width=900;sheet.height=540
+ const {renderSheet}=whalePainter(sheet,paint,hide)
+ const image=new T.CanvasTexture(sheet)
+ image.generateMipmaps=false
+ image.minFilter=T.LinearFilter
+ const box=[-10/1500,(882-180*4.25)/1000,360*4.25/1500,216*4.25/1000]
+ const layer=mesh(root,'Breaching humpback',box,1,1,()=>seaDepth(750,882),
+  {...uniforms,image:{value:image}},{WHALE:1},[0,0,1,1])
+ let last=-1
+ return (seconds,now)=>{
+  const age=(seconds-60)/2.27
+  layer.visible=age>-.25&&age<5.7
+  if(!layer.visible||now-last<30)return
+  last=now
+  const eye=uniforms.eye.value
+  renderSheet(age,{x:eye.x/eye.z,y:eye.y/eye.z})
+  image.needsUpdate=true
+ }
+}
+
 export async function makeRelief(evening,texture){
  const group=new T.Group()
  const loader=new T.TextureLoader()
@@ -277,6 +314,7 @@ export async function makeRelief(evening,texture){
  const eye=new T.Vector3(0,0,reference)
  const uniforms={eye:{value:eye},seconds:{value:0},image:{value:texture},fade:{value:0}}
  const animate=evening?fleet(group,uniforms,assets):valley(group,uniforms,assets)
+ const whale=evening?await breachLayer(group,uniforms):null
  let last=0
  function update(plane,now,opacity){
   const pose=eyeFromPose(T,plane)
@@ -289,6 +327,7 @@ export async function makeRelief(evening,texture){
   uniforms.seconds.value=t
   uniforms.fade.value=opacity
   if(animate)animate(t)
+  whale?.(t,now)
  }
  return {group,update}
 }

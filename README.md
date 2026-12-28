@@ -33,9 +33,11 @@ With all four corners on screen both modes use the current tracker position dire
 Once the animation is visible, tap the camera view three times in quick succession. This works in both Original and 3D parallax. Keep the frame in view. Losing tracking pauses the action until the painting returns.
 
 - **Autumn Water** starts with the sound of an approaching engine. The flypast enters from the left after about ten seconds. The [3D robin](https://jprince8.github.io/Larums-Painting/ar/robin-preview.mp4) lands on the lower frame about 47 seconds after the taps, then flies out towards the viewer at about 52 seconds. The preview uses a simulated camera.
-- **Evening Passage** jumps to the whale's approach in the film. The splash, sound and rocking boats follow the same clock.
+- **Evening Passage** jumps to the [humpback breach](https://jprince8.github.io/Larums-Painting/ar/breach-preview.mp4). In 3D parallax the whale bends and rolls in front of the boats. Move sideways to see the flukes and flippers from different angles. The swell reaches the boats behind it in turn. Spray travels beyond the frame and drains down the screen in both views and in the gallery. The preview uses a simulated camera.
 
 Extra taps during an encounter are ignored. Run `node tests/taps.mjs` to check gesture timing and the whale's replay window.
+
+The gallery and 3D view use the same articulated mesh. An original generated oil study supplies the surface texture. The spine bends with constant segment length, and the flippers move independently. Original AR plays the front view. In 3D, the phone projects the animal from the current eye position over the recorded water and reflection. Run `node tests/whale.mjs` to check the changing curvature and the order in which the head and tail cross the waterline.
 
 ## 3D parallax
 

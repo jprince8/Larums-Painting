@@ -43,19 +43,20 @@ if(evening){
  $('label').lastChild.textContent='Gold frame'
  $('main a').href='../evening.html'
 }
-let ar,visit,found=false
+let ar,visit,spray,found=false
 const film=document.createElement('video')
 film.loop=film.playsInline=true
 film.preload='metadata'
 const depth=$('input[value="depth"]')
 function chooseView(){
- if(evening||!film.src)film.src=evening?(depth.checked?'./ocean.mp4':'./evening.mp4'):'./river.mp4'
+ if(evening||!film.src)film.src=evening?(depth.checked?'./ocean.mp4?v=breach2':'./evening.mp4?v=breach2'):'./river.mp4'
  $('p').textContent=depth.checked?'Turn sideways and move gently left or right to look into the scene. Sound is on. Use Back to leave.':'Turn your phone sideways and point it at the painting. Sound starts with the animation. Use browser Back to leave. Your camera stays on this device.'
 }
 document.querySelectorAll('input[name="view"]').forEach(el=>el.onchange=chooseView)
 chooseView()
 addEventListener('pagehide',()=>{
   found=false
+  spray?.clear()
   visit?.dispose()
   film.pause()
   ar?.controller?.stopProcessVideo()
@@ -64,6 +65,7 @@ addEventListener('pagehide',()=>{
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 function fail(message){
   found=false
+  spray?.clear()
   visit?.dispose()
   ar?.video?.srcObject?.getTracks().forEach(t=>t.stop())
   film.pause()
@@ -77,6 +79,7 @@ try{
  const {frameAssist}=await import('./corners.mjs?v=visits1')
  const {tripleTap,breach}=await import('./taps.mjs')
  const river=evening?null:await import('./encounter.mjs')
+ if(evening)spray=(await import('./spray.mjs')).sprayLens()
  const T=await import('three')
  const {MindARThree}=await import('./mindar-image-three.prod.js')
  if(!navigator.mediaDevices?.getUserMedia) throw Error('Open this link in Safari or Chrome over HTTPS to use the camera.')
@@ -100,7 +103,7 @@ try{
    },true)
    document.addEventListener('visibilitychange',()=>{
     taps.reset()
-    if(document.hidden)visit?.pause()
+    if(document.hidden){visit?.pause();spray?.clear()}
     else if(found)visit?.resume()
    })
    document.querySelectorAll('fieldset').forEach(el=>el.disabled=true)
@@ -129,13 +132,14 @@ try{
      paint.opacity=0
      hint.hidden=false
      taps.reset()
+     spray?.clear()
      visit?.pause()
      film.pause()
     }
    })
    // Unlock playback during the Start tap, before async camera permission.
    film.play().then(()=>{if(!found)film.pause()}).catch(()=>{})
-   const relief=useDepth?await (await import('./parallax.mjs?v=sky3')).makeRelief(evening,texture):null
+   const relief=useDepth?await (await import('./parallax.mjs?v=breach2')).makeRelief(evening,texture):null
    const assist=frameAssist(T,ar,paint,band,evening,relief)
    await ar.start()
    $('main').hidden=true
@@ -146,6 +150,12 @@ try{
     const overlay=assist(active,now)
     ar.renderer.render(ar.scene,ar.camera)
     visit?.draw(now,overlay,active)
+    if(spray&&found&&!document.hidden){
+     spray.update(film.currentTime-60,overlay?.visible&&((u,v)=>{
+      const point=new T.Vector3(u-.5,.5-v,0).applyMatrix4(overlay.matrix).project(ar.camera)
+      return [(1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2]
+     }))
+    }
    })
   }catch(e){fail(e?.message || 'Allow camera access in your browser and try again.')}
  }
