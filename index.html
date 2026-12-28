@@ -58,6 +58,16 @@ body:has(.live) .gallery a:not(:focus-visible,:hover){opacity:.53}
 .gallery a:hover svg,.gallery a:focus-visible svg{background:#2c1a0c;border-color:#fff2d4}
 @media(prefers-reduced-motion:reduce){.gallery a{transition:none}}
 </style>
+<style>
+#ar-link{position:fixed;z-index:4;top:var(--top);right:var(--right);display:flex;align-items:center;gap:8px;
+ box-sizing:border-box;min-height:44px;padding:0 15px;border:1px solid #f0ce9299;border-radius:24px;
+ color:#ffedc8;background:#21140be8;text-decoration:none;font:16px Georgia,serif}
+#ar-link:hover,#ar-link:focus-visible{border-color:#fff2d4;background:#392617}
+@media (orientation:portrait) and (pointer:coarse), (orientation:portrait) and (max-width:600px){
+ #ar-link{top:auto;bottom:var(--bottom);transform-origin:bottom right;transform:rotate(90deg) translateY(100%)}
+}
+</style>
+<a id="ar-link" href="./ar/"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 8V4h5m10 0h5v4m0 8v4h-5M7 20H2v-4"/><circle cx="12" cy="12" r="5"/></svg>View in AR</a>
 <nav class="gallery" aria-label="Paintings">
 <a href="evening.html" aria-label="Previous painting, Evening Passage" title="Evening Passage"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 2 5 10l8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
 <a href="evening.html" aria-label="Next painting, Evening Passage" title="Evening Passage"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 2 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>

@@ -19,3 +19,5 @@ Freesound [CC0](https://creativecommons.org/publicdomain/zero/1.0/) recordings, 
 - [Crashing Waves into Rocks 3](https://freesound.org/people/amholma/sounds/376794/) by amholma
 
 The whale effects also use excerpts of *Flipper Slap* and *Vocals and wheeze-blow*, recorded by NPS / C. Gabriele in [Glacier Bay National Park and Preserve](https://www.nps.gov/glba/learn/nature/soundclips.htm). The mix combines filtered humpback sounds with the water recordings above. It recreates the breach from separate recordings.
+
+[View Autumn Water in AR](https://jprince8.github.io/Larums-Painting/ar/) on a phone in landscape. Tap Start camera and frame the original painting or the [reference image](ar/target.jpg) on a second screen. Recognition runs on the device using MindAR 1.2.5 and Three.js 0.160.0. The one-minute film uses an earlier animation export. End returns to the gallery.

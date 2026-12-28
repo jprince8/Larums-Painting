@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Autumn Water · Larums</title>
+<style>
+body{margin:0;background:#101b19;color:#fff8e4;font:16px/1.45 system-ui;text-align:center}
+#view,main,header,footer{position:fixed;inset:0;overflow:hidden}
+#view{isolation:isolate}main{background:linear-gradient(#07171233,#061411ed 90%),url(target.jpg) center/cover;display:grid;align-content:center;justify-items:center;padding:20px;text-shadow:0 2px 12px black}
+h1{font:normal clamp(36px,9vw,72px) Georgia;margin:6px}small{letter-spacing:.32em}
+p{max-width:340px;margin:6px auto 20px}
+button,span{font:600 15px system-ui;color:inherit;background:#0b191ae6;border:1px solid #ffffff55;border-radius:30px;padding:12px 20px}
+button{cursor:pointer}#start{background:#f6e7c5;color:#162520;padding:15px 34px}
+header{bottom:auto;top:max(18px,env(safe-area-inset-top));padding:8px;pointer-events:none}span{display:inline-block}
+footer{top:auto;bottom:max(16px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;padding:0 20px}
+[hidden]{display:none}
+</style>
+<script type="importmap">{"imports":{"three":"./three.module.js","three/addons/renderers/CSS3DRenderer.js":"./CSS3DRenderer.js"}}</script>
+<div id="view"></div>
+<header hidden><span>Fit the whole painting in view</span></header>
+<footer hidden><button id="sound">Sound off</button><button id="stop">End</button></footer>
+<main><small>LARUMS</small><h1>Autumn Water</h1>
+<p>Turn your phone sideways and point it at the painting. Your camera stays on this device.</p>
+<button id="start" disabled>Loading…</button><a style="color:inherit;padding:12px" href="../">Back to painting</a></main>
+<script type="module">
+const $=s=>document.querySelector(s),start=$('#start'),hint=$('header'),sound=$('#sound')
+let ar,found=false
+const film=document.createElement('video')
+film.muted=true
+film.loop=film.playsInline=true
+film.preload='metadata'
+film.src='./river.mp4'
+function fail(message){
+  ar?.video?.srcObject?.getTracks().forEach(t=>t.stop())
+  film.pause()
+  $('main').hidden=false
+  $('p').textContent=message
+  start.textContent='Reload'
+  start.disabled=false
+  start.onclick=()=>location.reload()
+}
+try{
+ const T=await import('three')
+ const {MindARThree}=await import('./mindar-image-three.prod.js')
+ if(!navigator.mediaDevices?.getUserMedia) throw Error('Open this link in Safari or Chrome over HTTPS to use the camera.')
+ start.disabled=false
+ start.textContent='Start camera'
+ start.onclick=async()=>{
+  start.disabled=true
+  start.textContent='Opening camera…'
+  try{
+   window.dispatchEvent(new CustomEvent("film-ready",{detail:film}))
+   const texture=new T.VideoTexture(film)
+   texture.colorSpace=T.SRGBColorSpace
+   const paint=new T.MeshBasicMaterial({map:texture,transparent:true,opacity:0})
+   ar=new MindARThree({container:$('#view'),imageTargetSrc:'./river.mind',maxTrack:1,uiLoading:'no',uiScanning:'no',uiError:'no'})
+   const anchor=ar.addAnchor(0)
+   anchor.group.add(new T.Mesh(new T.PlaneGeometry(1,2/3),paint))
+   anchor.onTargetFound=()=>{
+    found=true
+    hint.hidden=true
+    film.play().catch(()=>{film.muted=true;sound.textContent='Sound off';film.play().catch(()=>fail('Video playback failed. Try turning off low power mode.'))})
+   }
+   anchor.onTargetLost=()=>{
+    found=false
+    paint.opacity=0
+    hint.hidden=false
+    film.pause()
+   }
+   sound.onclick=()=>{
+    film.muted=!film.muted
+    sound.textContent=film.muted?'Sound off':'Sound on'
+    if(found)film.play()
+   }
+   $('#stop').onclick=()=>{ar.stop();film.pause();location.href="../"}
+   film.play().then(()=>{if(!found)film.pause()}).catch(()=>{})
+   await ar.start()
+   $('main').hidden=true
+   $('footer').hidden=false
+   hint.hidden=found
+   ar.renderer.setAnimationLoop(()=>{
+    if(found && film.readyState>=2) paint.opacity=Math.min(1,paint.opacity+.05)
+    ar.renderer.render(ar.scene,ar.camera)
+   })
+  }catch(e){fail(e?.message || 'Allow camera access in your browser and try again.')}
+ }
+}catch(e){fail(e.message)}
+</script></html>
