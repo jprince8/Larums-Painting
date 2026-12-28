@@ -41,13 +41,20 @@ globalThis.document={body:{append(){}},createElement(){
  return c
 }}
 const spray=sprayLens()
-function sample(t){
+function sample(t,project=upright){
  radii=[];beads=[];mist=0
- spray.update(t,upright,1500,1000)
+ spray.update(t,project,1500,1000)
 }
 sample(5)
 assert(spray.lens.hidden)
-sample(7)
+// During the mist phase each visible fleck must have its own projected
+// launch point. Repeated offsets around one trajectory fly in formation.
+const launches=new Set()
+sample(7,(u,v)=>{
+ if(v>.8)launches.add(u+','+v)
+ return upright(u,v)
+})
+assert.equal(radii.length,launches.size)
 assert(mist>0&&radii.length>0&&Math.max(...radii)<3)
 assert.equal(beads.length,0)
 sample(8)

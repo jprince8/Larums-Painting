@@ -46,12 +46,21 @@ export function sprayLens(){
  haze.addColorStop(1,'#e6eff600')
  m.fillStyle=haze
  m.fillRect(0,0,48,48)
- const drops=Array.from({length:94},(_,i)=>{
+ // A single launch and trajectory for each airborne fleck. Only the first
+ // twenty have enough forward momentum to reach the glass.
+ const drops=Array.from({length:420},(_,i)=>{
   const size=i<7?.55+.45*rand():.15+.36*rand()**2
   return {u:.29+.36*rand(),v:.85+.04*rand(),x:rand(),y:rand(),
    launch:5.42+.78*rand(),flight:2.65+1.05*rand(),height:.145+.32*rand(),
    size,sticks:i<20,delay:.2+rand()*3,rate:.04+.115*size,phase:rand()*7}
  })
+ // Vary the glints independently of their paths and keep the broader
+ // haze soft enough to overlap as the plume expands.
+ for(const d of drops){
+  d.grain=.32+.68*rand()**1.6
+  d.light=.42+.48*rand()
+  d.fade=.64+.32*rand()
+ }
  let last=-1
  const clear=()=>{lens.hidden=true;last=-1}
  function update(t,project,width=innerWidth,height=innerHeight){
@@ -74,6 +83,7 @@ export function sprayLens(){
    const p=elapsed/d.flight
    const r=unit*.024*d.size
    const x=d.x*width,y=d.y*height
+   if(!d.sticks&&p>=d.fade)continue
    if(reset)d.travel=0
    if(p<1){
     const [sx,sy]=project(d.u,d.v)
@@ -83,24 +93,21 @@ export function sprayLens(){
     const a=4*fall*d.height
     const arc=a*k*(1-k)
     const px=sx+k*(x-sx)-gx*arc,py=sy+k*(y-sy)-gy*arc
-    const near=cap((p-.64)/.36)
+    const near=d.sticks?cap((p-.64)/.36):0
     const focus=near*near*(3-2*near)
-    const opacity=cap(p*6)*(d.sticks?1:cap((.97-p)*4))
-    if(focus<1){
-     const spread=unit*(.023+.047*k)
-     ctx.globalAlpha=.145*opacity*(1-focus)
+    const opacity=cap(p*6)*(d.sticks?1:cap((d.fade-p)*4))
+    const scatter=opacity*(1-focus)
+    if(d.grain<.5){
+     const spread=unit*(.048+.095*k)
+     ctx.globalAlpha=.022*scatter
      ctx.drawImage(mist,px-spread,py-spread,2*spread,2*spread)
-     ctx.globalAlpha=opacity*(.57+.38*k)*(1-focus)
-     ctx.fillStyle='#fff4da'
-     const grain=Math.max(.55,unit*.00165)*(1+k)
-     for(let j=0;j<5;j++){
-      const theta=d.phase+j*2.4
-      const offset=spread*j*.19*(1-focus)
-      ctx.beginPath()
-      ctx.arc(px+offset*Math.cos(theta),py+offset*Math.sin(theta),grain*(1-j*.13),0,Math.PI*2)
-      ctx.fill()
-     }
     }
+    const grain=Math.max(.6,unit*.0017)*d.grain*(1+1.18*k)
+    ctx.globalAlpha=scatter*d.light
+    ctx.fillStyle='#fff4da'
+    ctx.beginPath()
+    ctx.arc(px,py,grain,0,Math.PI*2)
+    ctx.fill()
     if(focus>0){
      const size=r*(.08+.92*k*k)
      ctx.globalAlpha=opacity*focus*(.63+.34*d.size)
