@@ -77,9 +77,9 @@ function fail(message){
 }
 try{
  const {frameAssist}=await import('./corners.mjs?v=visits1')
- const {tripleTap,breach}=await import('./taps.mjs')
+ const {tripleTap,whaleCue}=await import('./taps.mjs?v=mist1')
  const river=evening?null:await import('./encounter.mjs')
- if(evening)spray=(await import('./spray.mjs?v=runoff1')).sprayLens()
+ if(evening)spray=(await import('./spray.mjs?v=mist1')).sprayLens()
  const T=await import('three')
  const {MindARThree}=await import('./mindar-image-three.prod.js')
  if(!navigator.mediaDevices?.getUserMedia) throw Error('Open this link in Safari or Chrome over HTTPS to use the camera.')
@@ -97,7 +97,8 @@ try{
    const band=$('input[name="tracking"]:checked').value==='frame'
    const useDepth=depth.checked
    visit=river?.encounter(ar,useDepth)
-   const taps=tripleTap(()=>evening?breach(film):visit.trigger())
+   const cue=evening?whaleCue(film):null
+   const taps=tripleTap(()=>evening?cue.trigger():visit.trigger())
    $('#view').addEventListener('click',e=>{
     if(found&&!document.hidden)taps.click(e)
    },true)
@@ -145,6 +146,7 @@ try{
    $('main').hidden=true
    hint.hidden=found
    ar.renderer.setAnimationLoop(()=>{
+    if(found&&!document.hidden)cue?.update()
     if(found && film.readyState>=2) paint.opacity=Math.min(1,paint.opacity+.05)
     const now=performance.now()
     const overlay=assist(active,now)

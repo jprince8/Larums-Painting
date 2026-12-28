@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {paintingDown} from '../ar/spray.mjs'
+import {paintingDown,sprayLens} from '../ar/spray.mjs'
 
 const upright=(u,v)=>[1500*u,1000*v]
 const sideways=(u,v)=>[550*(1-v),350+820*u]
@@ -19,3 +19,42 @@ for(const angle of [-1.07,-.2,.42,2.1]){
  assert(Math.abs(dx+s)<1e-9&&Math.abs(dy-c)<1e-9)
 }
 console.log('Gallery rotation and tilted AR gravity passed.')
+
+// Record only what reaches the lens. The two reusable brushes are separate
+// canvases so a cloud of haze can never count as an impact.
+const brushes=[]
+let mist=0,radii=[],beads=[]
+const context={
+ createRadialGradient(){return {addColorStop(){}}},
+ clearRect(){},fillRect(){},beginPath(){},clip(){},fill(){},stroke(){},
+ moveTo(){},lineTo(){},setTransform(){},
+ arc(x,y,r){radii.push(r)},
+ drawImage(image,x,y,w){
+  if(image===brushes[1])beads.push(w)
+  if(image===brushes[2])mist++
+ }
+}
+globalThis.devicePixelRatio=1
+globalThis.document={body:{append(){}},createElement(){
+ const c={style:{},setAttribute(){},getContext(){return context}}
+ brushes.push(c)
+ return c
+}}
+const spray=sprayLens()
+function sample(t){
+ radii=[];beads=[];mist=0
+ spray.update(t,upright,1500,1000)
+}
+sample(5)
+assert(spray.lens.hidden)
+sample(7)
+assert(mist>0&&radii.length>0&&Math.max(...radii)<3)
+assert.equal(beads.length,0)
+sample(8)
+assert(beads.length>0&&Math.max(...beads)<40)
+sample(10)
+assert.equal(mist,0)
+assert.equal(beads.length,20)
+sample(24)
+assert(spray.lens.hidden)
+console.log('Fine mist, approaching drops, lens count and clearance passed.')

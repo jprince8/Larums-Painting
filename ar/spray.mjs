@@ -33,18 +33,29 @@ export function sprayLens(){
  g.strokeStyle='#f3fafcd4';g.lineWidth=4;g.lineCap='round'
  g.beginPath();g.arc(50,50,36,3.66,4.57);g.stroke()
  circle(31,26,5,'#ffffffed');circle(42,22,2,'#ffffffbc')
- let seed=4498
+ let seed=4983
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
- const drops=Array.from({length:235},(_,i)=>{
-  const size=i<18?.54+.46*rand():.08+.4*rand()**2
+ // Soft scatter at the base of the plume. Reuse a small brush instead
+ // of blurring the entire camera layer on every frame.
+ const mist=document.createElement('canvas')
+ mist.width=mist.height=48
+ const m=mist.getContext('2d')
+ const haze=m.createRadialGradient(24,24,0,24,24,24)
+ haze.addColorStop(0,'#fff7e2')
+ haze.addColorStop(.42,'#f2eee49c')
+ haze.addColorStop(1,'#e6eff600')
+ m.fillStyle=haze
+ m.fillRect(0,0,48,48)
+ const drops=Array.from({length:94},(_,i)=>{
+  const size=i<7?.55+.45*rand():.15+.36*rand()**2
   return {u:.29+.36*rand(),v:.85+.04*rand(),x:rand(),y:rand(),
-   launch:5.42+.84*rand(),flight:.54+.63*rand(),height:.18+.48*rand(),
-   size,sticks:i<84,delay:.2+rand()*3,rate:.04+.115*size,phase:rand()*7}
+   launch:5.42+.78*rand(),flight:2.65+1.05*rand(),height:.145+.32*rand(),
+   size,sticks:i<20,delay:.2+rand()*3,rate:.04+.115*size,phase:rand()*7}
  })
  let last=-1
  const clear=()=>{lens.hidden=true;last=-1}
  function update(t,project,width=innerWidth,height=innerHeight){
-  if(!(t>5.42&&t<21.5)||!project)return clear()
+  if(!(t>5.42&&t<24)||!project)return clear()
   const scale=Math.min(2,devicePixelRatio,1800/Math.max(width,height))
   const w=Math.round(width*scale),h=Math.round(height*scale)
   if(w!==lens.width||h!==lens.height){lens.width=w;lens.height=h;last=-1}
@@ -61,22 +72,42 @@ export function sprayLens(){
    const elapsed=t-d.launch
    if(elapsed<0)continue
    const p=elapsed/d.flight
-   const r=unit*.028*d.size
+   const r=unit*.024*d.size
    const x=d.x*width,y=d.y*height
    if(reset)d.travel=0
    if(p<1){
     const [sx,sy]=project(d.u,d.v)
-    // Acceleration towards the lens magnifies the front of the spray.
-    const k=p/(2.6-1.6*p)
-    const dx=x-sx,dy=y-sy
-    const a=4*fall*d.height,arc=a*k*(1-k),slope=a*(1-2*k)
-    const radius=r*(.14+.86*k)
-    ctx.globalAlpha=cap(p*6)*.8*(d.sticks?1:cap((1-p)*5))
-    ctx.fillStyle=p<.6?'#ffedd2':'#e0f1f5'
-    ctx.beginPath()
-    ctx.ellipse(sx+k*dx-gx*arc,sy+k*dy-gy*arc,radius*(2.9-1.9*k),radius*.58,
-     Math.atan2(dy-gy*slope,dx-gx*slope),0,Math.PI*2)
-    ctx.fill()
+    // Perspective compresses most of the flight into fine mist.
+    // Follow the same projected arc up to the instant of lens contact.
+    const k=p/(3.4-2.4*p)
+    const a=4*fall*d.height
+    const arc=a*k*(1-k)
+    const px=sx+k*(x-sx)-gx*arc,py=sy+k*(y-sy)-gy*arc
+    const near=cap((p-.64)/.36)
+    const focus=near*near*(3-2*near)
+    const opacity=cap(p*6)*(d.sticks?1:cap((.97-p)*4))
+    if(focus<1){
+     const spread=unit*(.023+.047*k)
+     ctx.globalAlpha=.145*opacity*(1-focus)
+     ctx.drawImage(mist,px-spread,py-spread,2*spread,2*spread)
+     ctx.globalAlpha=opacity*(.57+.38*k)*(1-focus)
+     ctx.fillStyle='#fff4da'
+     const grain=Math.max(.55,unit*.00165)*(1+k)
+     for(let j=0;j<5;j++){
+      const theta=d.phase+j*2.4
+      const offset=spread*j*.19*(1-focus)
+      ctx.beginPath()
+      ctx.arc(px+offset*Math.cos(theta),py+offset*Math.sin(theta),grain*(1-j*.13),0,Math.PI*2)
+      ctx.fill()
+     }
+    }
+    if(focus>0){
+     const size=r*(.08+.92*k*k)
+     ctx.globalAlpha=opacity*focus*(.63+.34*d.size)
+     ctx.setTransform(scale*gy,-scale*gx,scale*gx,scale*gy,scale*px,scale*py)
+     ctx.drawImage(bead,-size,-size,2*size,2*size)
+     ctx.setTransform(scale,0,0,scale,0,0)
+    }
     continue
    }
    if(!d.sticks)continue
@@ -94,7 +125,7 @@ export function sprayLens(){
    const drift=a=>r*.47*(Math.sin(d.phase+.021*a)-Math.sin(d.phase))
    // Draw the trail, elongated bead and highlights in painting coordinates.
    ctx.setTransform(scale*gy,-scale*gx,scale*gx,scale*gy,scale*(x+d.dx),scale*(y+d.dy))
-   const opacity=cap((21.5-t)/2)*(.63+.34*d.size)
+   const opacity=cap((24-t)/2)*(.63+.34*d.size)
    if(tail>2){
     ctx.lineCap='round'
     ctx.lineWidth=.52*r
