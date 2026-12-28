@@ -38,6 +38,36 @@ body{
  @keyframes appear{from{opacity:0;transform:translateY(8px)}}
 }
 </style>
+<style>
+#painting,.gallery{grid-area:1/1}
+.gallery{position:relative;z-index:2;pointer-events:none;display:flex;align-items:center;justify-content:space-between;
+ width:min(100%,calc((var(--height) - var(--top) - var(--bottom))*1012 / 702));min-width:0;min-height:0;aspect-ratio:1012 / 702}
+@media (orientation:portrait) and (pointer:coarse), (orientation:portrait) and (max-width:600px){
+ .gallery{width:min(calc(var(--height) - var(--top) - var(--bottom)),calc(100% * 1012 / 702));transform:rotate(90deg)}
+}
+.gallery a{pointer-events:auto;display:grid;place-items:center;touch-action:manipulation;
+ color:#ffedc8;width:clamp(44px,5.53%,84px);height:clamp(56px,10vmin,96px);
+ -webkit-tap-highlight-color:transparent;transition:opacity .34s}
+.gallery svg{box-sizing:border-box;width:clamp(31px,4.4vmin,46px);height:auto;padding:8px;
+ background:rgba(33,20,11,.79);border-radius:50%;border:1px solid #f0ce9299;box-shadow:0 2px 7px #170c065e}
+.gallery a:focus-visible{outline:2px solid #fff3cf;outline-offset:-3px;border-radius:22px}
+body:has(.live) .gallery a:not(:focus-visible,:hover){opacity:.53}
+.gallery a:hover svg,.gallery a:focus-visible svg{background:#2c1a0c;border-color:#fff2d4}
+@media(prefers-reduced-motion:reduce){.gallery a{transition:none}}
+</style>
+<nav class="gallery" aria-label="Paintings">
+<a href="evening.html" aria-label="Previous painting, Evening Passage" title="Evening Passage"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 2 5 10l8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+<a href="evening.html" aria-label="Next painting, Evening Passage" title="Evening Passage"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 2 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+</nav>
+<script>
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||e.defaultPrevented)return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  e.preventDefault();
+  document.querySelectorAll('.gallery a')[Number(e.key==='ArrowRight')].click()
+ }
+});
+</script>
 <div id="painting" tabindex="0" role="button" aria-label="Bring the painting to life with sound">
 <script>
 // The photograph can be visible while the embedded scene is still downloading.

@@ -1,9 +1,9 @@
-# Larums · Autumn Water
+# Larums Painting
 
-[Enter the living painting](https://jprince8.github.io/Larums-Painting/)
+[Autumn Water](https://jprince8.github.io/Larums-Painting/) follows a woodland river through a minute of moving water, wind and wildlife, with sound.
 
-A one-minute, looping landscape with painted rapids, wind in the birches and wildlife along the riverbank.
+[Evening Passage](https://jprince8.github.io/Larums-Painting/evening.html) follows sailing junks at sunset. Watch the sails fill and the reflections break up in their wake. This painting plays silently.
 
-Click or tap the framed painting to bring the landscape to life with sound. The picture turns sideways on portrait phones. You can also focus it and press Enter or Space.
+Click or tap a painting to start it, or focus it and press Enter or Space. Use the arrows on the frame or the left and right arrow keys to switch paintings. The frames turn sideways on portrait phones.
 
-The viewer runs in a WebGL 2 browser. You can also download `index.html` and open it offline. It includes Three.js and its MIT licence notice.
+Both paintings run in a WebGL 2 browser. To use the gallery offline, save `index.html` and `evening.html` in the same folder. Each also works on its own. Autumn Water includes Three.js and its MIT licence notice.
