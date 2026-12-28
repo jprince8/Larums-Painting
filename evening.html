@@ -39,14 +39,17 @@ body{
 }
 </style>
 <style>
+body{--button:clamp(44px,5vmin,56px);--gutter:calc(var(--button) + 6px)}
 #painting,.gallery{grid-area:1/1}
+#painting{width:min(calc(100% - 2 * var(--gutter)),calc((var(--height) - var(--top) - var(--bottom))*1610 / 1110))}
 .gallery{position:relative;z-index:2;pointer-events:none;display:flex;align-items:center;justify-content:space-between;
- width:min(100%,calc((var(--height) - var(--top) - var(--bottom))*1610 / 1110));min-width:0;min-height:0;aspect-ratio:1610 / 1110}
+ width:100%;min-width:0}
 @media (orientation:portrait) and (pointer:coarse), (orientation:portrait) and (max-width:600px){
- .gallery{width:min(calc(var(--height) - var(--top) - var(--bottom)),calc(100% * 1610 / 1110));transform:rotate(90deg)}
+ #painting{width:min(calc(var(--height) - var(--top) - var(--bottom) - 2 * var(--gutter)),calc(100% * 1610 / 1110))}
+ .gallery{width:calc(var(--height) - var(--top) - var(--bottom));transform:rotate(90deg)}
 }
 .gallery a{pointer-events:auto;display:grid;place-items:center;touch-action:manipulation;
- color:#ffedc8;width:clamp(44px,3.416%,84px);height:clamp(56px,10vmin,96px);
+ color:#ffedc8;width:var(--button);height:clamp(56px,10vmin,96px);
  -webkit-tap-highlight-color:transparent;transition:opacity .34s}
 .gallery svg{box-sizing:border-box;width:clamp(31px,4.4vmin,46px);height:auto;padding:8px;
  background:rgba(33,20,11,.79);border-radius:50%;border:1px solid #f0ce9299;box-shadow:0 2px 7px #170c065e}
