@@ -4,31 +4,35 @@
 <title>Autumn Water · Larums</title>
 <style>
 body{margin:0;background:#101b19;color:#fff8e4;font:16px/1.45 system-ui;text-align:center}
-#view,main,header,footer{position:fixed;inset:0;overflow:hidden}
+#view,main,header{position:fixed;inset:0;overflow:hidden}
 #view{isolation:isolate}main{background:linear-gradient(#07171233,#061411ed 90%),url(target.jpg) center/cover;display:grid;align-content:center;justify-items:center;padding:20px;text-shadow:0 2px 12px black}
 h1{font:normal clamp(36px,9vw,72px) Georgia;margin:6px}small{letter-spacing:.32em}
 p{max-width:340px;margin:6px auto 20px}
 button,span{font:600 15px system-ui;color:inherit;background:#0b191ae6;border:1px solid #ffffff55;border-radius:30px;padding:12px 20px}
 button{cursor:pointer}#start{background:#f6e7c5;color:#162520;padding:15px 34px}
 header{bottom:auto;top:max(18px,env(safe-area-inset-top));padding:8px;pointer-events:none}span{display:inline-block}
-footer{top:auto;bottom:max(16px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;padding:0 20px}
 [hidden]{display:none}
 </style>
 <script type="importmap">{"imports":{"three":"./three.module.js","three/addons/renderers/CSS3DRenderer.js":"./CSS3DRenderer.js"}}</script>
 <div id="view"></div>
-<header hidden><span>Fit the whole painting in view</span></header>
-<footer hidden><button id="sound">Sound off</button><button id="stop">End</button></footer>
+<header hidden><span>Aim at the trees or river • Step back if needed</span></header>
 <main><small>LARUMS</small><h1>Autumn Water</h1>
-<p>Turn your phone sideways and point it at the painting. Your camera stays on this device.</p>
+<p>Turn your phone sideways and point it at the painting. Sound starts with the animation. Use browser Back to leave. Your camera stays on this device.</p>
 <button id="start" disabled>Loading…</button><a style="color:inherit;padding:12px" href="../">Back to painting</a></main>
 <script type="module">
-const $=s=>document.querySelector(s),start=$('#start'),hint=$('header'),sound=$('#sound')
+const $=s=>document.querySelector(s),start=$('#start'),hint=$('header')
 let ar,found=false
 const film=document.createElement('video')
-film.muted=true
 film.loop=film.playsInline=true
 film.preload='metadata'
 film.src='./river.mp4'
+addEventListener('pagehide',()=>{
+  found=false
+  film.pause()
+  ar?.controller?.stopProcessVideo()
+  ar?.video?.srcObject?.getTracks().forEach(t=>t.stop())
+})
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 function fail(message){
   ar?.video?.srcObject?.getTracks().forEach(t=>t.stop())
   film.pause()
@@ -52,30 +56,58 @@ try{
    const texture=new T.VideoTexture(film)
    texture.colorSpace=T.SRGBColorSpace
    const paint=new T.MeshBasicMaterial({map:texture,transparent:true,opacity:0})
-   ar=new MindARThree({container:$('#view'),imageTargetSrc:'./river.mind',maxTrack:1,uiLoading:'no',uiScanning:'no',uiError:'no'})
-   const anchor=ar.addAnchor(0)
-   anchor.group.add(new T.Mesh(new T.PlaneGeometry(1,2/3),paint))
-   anchor.onTargetFound=()=>{
-    found=true
-    hint.hidden=true
-    film.play().catch(()=>{film.muted=true;sound.textContent='Sound off';film.play().catch(()=>fail('Video playback failed. Try turning off low power mode.'))})
-   }
-   anchor.onTargetLost=()=>{
-    found=false
-    paint.opacity=0
-    hint.hidden=false
-    film.pause()
-   }
-   sound.onclick=()=>{
-    film.muted=!film.muted
-    sound.textContent=film.muted?'Sound off':'Sound on'
-    if(found)film.play()
-   }
-   $('#stop').onclick=()=>{ar.stop();film.pause();location.href="../"}
+   ar=new MindARThree({container:$('#view'),imageTargetSrc:'./sections.mind',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
+   // Each detail covers 60% of each dimension. Offsets use full-image
+   // coordinates from top left, while Three uses a centred, y-up plane.
+   const regions=[[0,0,1],[0,0,.6],[.4,0,.6],[0,.4,.6],[.4,.4,.6],[.2,.2,.6],[0,.4,.5],[.34,.57,.34]]
+   let active=null
+   regions.forEach(([x,y,size],index)=>{
+    const anchor=ar.addAnchor(index)
+    const plane=new T.Mesh(new T.PlaneGeometry(1/size,2/(3*size)),paint)
+    plane.position.set((.5-x-size/2)/size,(y+size/2-.5)*2/(3*size),0)
+    plane.visible=false
+    anchor.group.add(plane)
+    // Filter small changes in projected position. Let deliberate camera
+    // movements through quickly and reset completely on reacquisition.
+    const last=new T.Matrix4(), a=new T.Vector3(), b=new T.Vector3()
+    let previous=0
+    anchor.onTargetUpdate=()=>{
+     if(!anchor.visible || active!==plane){previous=0;return}
+     const now=performance.now(), pose=anchor.group.matrix
+     if(previous && now-previous<200){
+      let delta=0
+      for(const x of [-.5,.5])for(const y of [-1/3,1/3]){
+       a.set(x,y,0).applyMatrix4(last).project(ar.camera)
+       b.set(x,y,0).applyMatrix4(pose).project(ar.camera)
+       delta=Math.max(delta,Math.hypot(a.x-b.x,a.y-b.y))
+      }
+      const tau=65/(1+(delta/.036)**2)
+      const keep=Math.exp(-(now-previous)/tau)
+      for(let k=0;k<16;k++)pose.elements[k]+=keep*(last.elements[k]-pose.elements[k])
+     }
+     last.copy(pose)
+     previous=now
+    }
+    anchor.onTargetFound=()=>{
+     if(active) active.visible=false
+     active=plane
+     plane.visible=found=true
+     hint.hidden=true
+     film.play().catch(e=>{if(found && e.name!=='AbortError')fail('Tap Reload and allow audio playback.')})
+    }
+    anchor.onTargetLost=()=>{
+     if(active!==plane)return
+     active=null
+     plane.visible=found=false
+     paint.opacity=0
+     hint.hidden=false
+     film.pause()
+    }
+   })
+   // Unlock playback during the Start tap, before async camera permission.
    film.play().then(()=>{if(!found)film.pause()}).catch(()=>{})
    await ar.start()
    $('main').hidden=true
-   $('footer').hidden=false
    hint.hidden=found
    ar.renderer.setAnimationLoop(()=>{
     if(found && film.readyState>=2) paint.opacity=Math.min(1,paint.opacity+.05)
