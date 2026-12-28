@@ -39,7 +39,7 @@ Once the animation is visible, tap the camera view three times in quick successi
 
 Extra taps during an encounter are ignored. Run `node tests/flight-clock.mjs` and `node tests/taps.mjs` to check gesture timing and the whale's replay window.
 
-The gallery and 3D view use the same articulated mesh. An original generated oil study supplies the surface texture. The spine bends with constant segment length, and the flippers move independently. Original AR plays the front view. In 3D, the phone projects the animal from the current eye position over the recorded water and reflection. Run `node tests/whale.mjs` to check the changing curvature and the order in which the head and tail cross the waterline. Run `node tests/spray.mjs` for gallery rotation and tilted AR views.
+The gallery and both AR views use the same articulated mesh. An original generated oil study supplies the surface texture. The spine bends with constant segment length, and the flippers move independently. Original AR renders the front view. Both AR views keep the three foreground boats moving continuously while the background blends into the whale sequence. Run `node tests/fleet-clock.mjs` to check continuity. In 3D, the phone projects the animal from the current eye position over the recorded water and reflection. Run `node tests/whale.mjs` to check the changing curvature and the order in which the head and tail cross the waterline. Run `node tests/spray.mjs` for gallery rotation and tilted AR views.
 
 ## 3D parallax
 

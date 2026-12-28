@@ -49,7 +49,7 @@ film.loop=film.playsInline=true
 film.preload='metadata'
 const depth=$('input[value="depth"]')
 function chooseView(){
- if(evening||!film.src)film.src=evening?(depth.checked?'./ocean.mp4?v=cycle1':'./evening.mp4?v=cycle1'):'./river.mp4'
+ if(!film.src)film.src=evening?'./ocean.mp4?v=cycle1':'./river.mp4'
  $('p').textContent=depth.checked?'Turn sideways and move gently left or right to look into the scene. Sound is on. Use Back to leave.':'Turn your phone sideways and point it at the painting. Sound starts with the animation. Use browser Back to leave. Your camera stays on this device.'
 }
 document.querySelectorAll('input[name="view"]').forEach(el=>el.onchange=chooseView)
@@ -77,7 +77,7 @@ function fail(message){
 }
 try{
  const {frameAssist}=await import('./corners.mjs?v=visits1')
- const {tripleTap,whaleCue,breachTime}=await import('./taps.mjs?v=cycle1')
+ const {tripleTap,whaleCue,breachTime}=await import('./taps.mjs?v=fleet1')
  const river=evening?null:await import('./encounter.mjs?v=cycle1')
  if(evening)spray=(await import('./spill.mjs')).arSpray()
  const T=await import('three')
@@ -97,7 +97,8 @@ try{
    const band=$('input[name="tracking"]:checked').value==='frame'
    const useDepth=depth.checked
    visit=river?.encounter(ar,useDepth)
-   const cue=evening?whaleCue(film):null
+   let relief
+   const cue=evening?whaleCue(film,()=>relief.beforeSeek()):null
    const taps=tripleTap(()=>evening?cue.trigger():visit.trigger())
    $('#view').addEventListener('click',e=>{
     if(found&&!document.hidden)taps.click(e)
@@ -144,7 +145,7 @@ try{
    })
    // Unlock playback during the Start tap, before async camera permission.
    film.play().then(()=>{if(!found)film.pause()}).catch(()=>{})
-   const relief=useDepth?await (await import('./parallax.mjs?v=cycle1')).makeRelief(evening,texture):null
+   relief=(evening||useDepth)?await (await import('./parallax.mjs?v=fleet1')).makeRelief(evening,texture,useDepth):null
    const assist=frameAssist(T,ar,paint,band,evening,relief)
    await ar.start()
    $('main').hidden=true
