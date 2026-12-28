@@ -26,7 +26,16 @@ The whale effects also use excerpts of *Flipper Slap* and *Vocals and wheeze-blo
 
 With all four corners on screen both modes use the current tracker position directly. For cropped views, smoothing depends on the projected size of the painting and how far the missing corners extend beyond the display. The green band detector can also use the highlight and shadow beside the opening when the green strip is hard to distinguish. Run `node tests/motion.mjs` to exercise shake, isolated jumps, camera pans, visibility and reacquisition.
 
-[View Evening Passage in AR](https://jprince8.github.io/Larums-Painting/ar/?painting=evening) uses a 92-second loop of the gallery animation and its sound. **Gold frame** looks for the dark groove just outside the opening. Select **Painting only** to compare or to try the [unframed reference](ar/evening.jpg) on another screen. The whale appears automatically about one minute in. Triple tap remains a feature of the interactive gallery page. Run `node tests/gilt.mjs` to check frame alignment.
+[View Evening Passage in AR](https://jprince8.github.io/Larums-Painting/ar/?painting=evening) uses a 92-second loop of the gallery animation and its sound. **Gold frame** looks for the dark groove just outside the opening. Select **Painting only** to compare or to try the [unframed reference](ar/evening.jpg) on another screen. The whale appears automatically about one minute in. Run `node tests/gilt.mjs` to check frame alignment.
+
+## Triple tap in AR
+
+Once the animation is visible, tap the camera view three times in quick succession. This works in both Original and 3D parallax. Keep the frame in view. Losing tracking pauses the action until the painting returns.
+
+- **Autumn Water** starts with the sound of an approaching engine. The flypast enters from the left after about ten seconds. The [3D robin](https://jprince8.github.io/Larums-Painting/ar/robin-preview.mp4) lands on the lower frame about 47 seconds after the taps, then flies out towards the viewer at about 52 seconds. The preview uses a simulated camera.
+- **Evening Passage** jumps to the whale's approach in the film. The splash, sound and rocking boats follow the same clock.
+
+Extra taps during an encounter are ignored. Run `node tests/taps.mjs` to check gesture timing and the whale's replay window.
 
 ## 3D parallax
 

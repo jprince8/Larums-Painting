@@ -12,6 +12,7 @@ button,span{font:600 15px system-ui;color:inherit;background:#0b191ae6;border:1p
 button{cursor:pointer}#start{background:#f6e7c5;color:#162520;padding:15px 34px}
 header{bottom:auto;top:max(18px,env(safe-area-inset-top));padding:8px;pointer-events:none}span{display:inline-block}
 [hidden]{display:none}
+#view,#view *{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .options{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 fieldset{display:flex;min-width:0;gap:4px;border:1px solid #ffffff70;border-radius:24px;background:#0b191ad9;padding:4px;margin:0}
 label{cursor:pointer;white-space:nowrap;font:600 14px system-ui;padding:10px 14px;border-radius:20px}
@@ -42,7 +43,7 @@ if(evening){
  $('label').lastChild.textContent='Gold frame'
  $('main a').href='../evening.html'
 }
-let ar,found=false
+let ar,visit,found=false
 const film=document.createElement('video')
 film.loop=film.playsInline=true
 film.preload='metadata'
@@ -55,12 +56,15 @@ document.querySelectorAll('input[name="view"]').forEach(el=>el.onchange=chooseVi
 chooseView()
 addEventListener('pagehide',()=>{
   found=false
+  visit?.dispose()
   film.pause()
   ar?.controller?.stopProcessVideo()
   ar?.video?.srcObject?.getTracks().forEach(t=>t.stop())
 })
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 function fail(message){
+  found=false
+  visit?.dispose()
   ar?.video?.srcObject?.getTracks().forEach(t=>t.stop())
   film.pause()
   $('main').hidden=false
@@ -70,7 +74,9 @@ function fail(message){
   start.onclick=()=>location.reload()
 }
 try{
- const {frameAssist}=await import('./corners.mjs?v=depth1')
+ const {frameAssist}=await import('./corners.mjs?v=visits1')
+ const {tripleTap,breach}=await import('./taps.mjs')
+ const river=evening?null:await import('./encounter.mjs')
  const T=await import('three')
  const {MindARThree}=await import('./mindar-image-three.prod.js')
  if(!navigator.mediaDevices?.getUserMedia) throw Error('Open this link in Safari or Chrome over HTTPS to use the camera.')
@@ -87,6 +93,16 @@ try{
    ar=new MindARThree({container:$('#view'),imageTargetSrc:evening?'./evening.mind':'./sections.mind',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
    const band=$('input[name="tracking"]:checked').value==='frame'
    const useDepth=depth.checked
+   visit=river?.encounter(ar,useDepth)
+   const taps=tripleTap(()=>evening?breach(film):visit.trigger())
+   $('#view').addEventListener('click',e=>{
+    if(found&&!document.hidden)taps.click(e)
+   },true)
+   document.addEventListener('visibilitychange',()=>{
+    taps.reset()
+    if(document.hidden)visit?.pause()
+    else if(found)visit?.resume()
+   })
    document.querySelectorAll('fieldset').forEach(el=>el.disabled=true)
    // Offsets use full-image
    // coordinates from top left, while Three uses a centred, y-up plane.
@@ -103,6 +119,7 @@ try{
      active=plane
      plane.visible=found=true
      hint.hidden=true
+     if(!document.hidden)visit?.resume()
      film.play().catch(e=>{if(found && e.name!=='AbortError')fail('Tap Reload and allow audio playback.')})
     }
     anchor.onTargetLost=()=>{
@@ -111,6 +128,8 @@ try{
      plane.visible=found=false
      paint.opacity=0
      hint.hidden=false
+     taps.reset()
+     visit?.pause()
      film.pause()
     }
    })
@@ -123,8 +142,10 @@ try{
    hint.hidden=found
    ar.renderer.setAnimationLoop(()=>{
     if(found && film.readyState>=2) paint.opacity=Math.min(1,paint.opacity+.05)
-    assist(active,performance.now())
+    const now=performance.now()
+    const overlay=assist(active,now)
     ar.renderer.render(ar.scene,ar.camera)
+    visit?.draw(now,overlay,active)
    })
   }catch(e){fail(e?.message || 'Allow camera access in your browser and try again.')}
  }

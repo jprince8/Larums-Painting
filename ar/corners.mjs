@@ -232,5 +232,6 @@ export function frameAssist(T,ar,paint,useBand=true,gilt=false,relief=null){
   overlay.matrixWorldNeedsUpdate=true
   overlay.visible=true
   plane.visible=false
+  return overlay
  }
 }
