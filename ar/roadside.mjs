@@ -31,21 +31,25 @@ export function roadside(T,sheet){
   g.scale(.74,.74);g.translate(-270,-960)
   piece([[0,0],[815,0],[815,291],[678,358],[669,999],[0,999]])
  }
- function walker(t){
+ function walker(t,look){
+  // A shallow three-quarter view down the road. The near shoulder
+  // and heel project left as the eye moves towards the horse's nose.
+  const turn=1+.58*look
   const cycle=t/1.28,phase=tau*cycle,scale=.312
   const hip=740+5*Math.cos(2*phase-.8),s=Math.cos(phase-.27)
   g.scale(scale,scale);g.translate(-890,-959)
   function leg(near){
    const u=(cycle+(near?0:.5))%1
    const f=Math.max(0,(u-.61)/.39),lift=Math.sin(Math.PI*f)
-   const x=903+60*1.28/scale*(.305-u+f*f*(3-2*f))
-   const y=918-36*lift
-   const dx=x-903,dy=y-hip
+   const track=903+(near?-1:1)*15*turn
+   const x=track+60*1.28/scale*(.305-u+f*f*(3-2*f))
+   const y=918-36*lift+(near?1:-1)*6*turn
+   const dx=x-track,dy=y-hip
    // Two 100-unit bones with a forward bending knee.
    const k=Math.sqrt(Math.max(0,10000/(dx*dx+dy*dy)-.25))
-   const X=903+dx/2+dy*k,Y=hip+dy/2-dx*k
+   const X=track+dx/2+dy*k,Y=hip+dy/2-dx*k
    g.save()
-   g.translate(903,hip);g.rotate(-Math.atan2(X-903,Y-hip))
+   g.translate(track,hip);g.rotate(-Math.atan2(X-track,Y-hip))
    g.fillStyle='#161316';g.beginPath();g.ellipse(0,47,35,85,0,0,tau);g.fill()
    g.restore()
    g.save()
@@ -63,7 +67,7 @@ export function roadside(T,sheet){
    // Break over the toe as the leg swings through.
    g.save();g.translate(x,y);g.rotate(.32*lift-.12*Math.sin(phase+(near?0:Math.PI)))
    if(!near)g.globalAlpha=.76
-   g.translate(-760,-918)
+   g.scale(1-.19*turn,1);g.translate(-760,-918)
    piece([[725,891],[783,891],[796,923],[871,935],[872,983],[701,980]])
    g.restore()
   }
@@ -73,13 +77,22 @@ export function roadside(T,sheet){
    // The dark coat continues behind the lifted sleeve.
    g.fillStyle='#161317';g.beginPath();g.ellipse(897,565,83,194,.13,0,tau);g.fill()
    const sleeve=[[845,371],[905,331],[961,354],[902,506],[950,672],[880,685],[833,599],[819,509]]
+   g.save()
+   g.translate(903,0);g.scale(1+.105*turn,1);g.translate(-903,0)
    clip([[675,305],[1065,302],[1015,486],[1066,677],[1010,679],[1026,776],[929,797],[871,754],[677,799]],()=>{
     g.save();g.beginPath();g.rect(0,0,1536,1024)
     for(const [x,y] of sleeve)g.lineTo(x,y)
     g.closePath();g.clip('evenodd');g.drawImage(sheet,0,0);g.restore()
    })
-   pivot(935,330,.045*s,()=>piece([[843,166],[1070,166],[1060,302],[1000,369],[871,310]]))
-   pivot(917,370,.31*s,()=>piece(sleeve))
+   g.restore()
+   // Let the brim and collar turn above the shoulders.
+   g.save()
+   g.translate(935-12*turn,330+4*turn)
+   g.rotate(.045*s-.088*turn);g.scale(1-.06*turn,1);g.translate(-935,-330)
+   piece([[843,166],[1070,166],[1060,302],[1000,369],[871,310]])
+   g.restore()
+   g.translate(-28*turn,3*turn)
+   pivot(917,370,(.31-.038*turn)*s,()=>piece(sleeve))
   })
  }
  function rook(age,i){
@@ -120,15 +133,15 @@ export function roadside(T,sheet){
   }
   g.restore()
  }
- return {texture,update(kind,age){
+ return {texture,update(kind,age,look=0){
   if(kind<0)return
-  const key=kind===0?'tree':kind+'-'+Math.floor(age*60)
+  const key=kind===0?'tree':kind+'-'+Math.floor(age*60)+(kind===1?":"+Math.round(look*150):"")
   if(key===last)return
   last=key
   g.clearRect(0,0,800,720)
   g.save();g.translate(400,703)
   if(kind===0)oak()
-  else if(kind===1)walker(age)
+  else if(kind===1)walker(age,look)
   else for(let i=2;i>=0;i--)rook(age,i)
   g.restore();texture.needsUpdate=true
  }}

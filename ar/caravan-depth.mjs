@@ -1,4 +1,4 @@
-import {roadside,encounter} from './roadside.mjs?v=depart1'
+import {roadside,encounter} from './roadside.mjs?v=turn1'
 // All coordinates in the 1440 by 720 study, y down.
 const fragmentShader=`
 uniform sampler2D paint,sky,masks,atlas,passInk,verge;
@@ -569,7 +569,7 @@ export async function makeCaravan(T,sources){
   const elapsed=uniforms.time.value
   const [kind,age]=encounter(elapsed)
   uniforms.visit.value.set(kind,age)
-  pass.update(kind,age)
+  pass.update(kind,age,uniforms.look.value)
   uniforms.motion.value=journey(elapsed)
   uniforms.answer.value=response(elapsed)
   const {data,ends,driver}=rig(elapsed)
