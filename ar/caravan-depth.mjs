@@ -1,7 +1,7 @@
 import {roadside} from './roadside.mjs'
 // All coordinates in the 1440 by 720 study, y down.
 const fragmentShader=`
-uniform sampler2D paint,sky,masks,atlas,passInk;
+uniform sampler2D paint,sky,masks,atlas,passInk,verge;
 uniform float time,fade;
 uniform vec4 driver,ends,ropes[65];
 uniform vec3 eye;
@@ -192,12 +192,16 @@ vec3 carriage(vec2 v,float a,float t){
 }
 vec3 landscape(vec2 p,float t){
  float skyX=p.x/1440.+t/240.;
- float groundX=(p.x+roadSpeed*t)/extent.x;
- vec3 skyInk=texture2D(sky,vec2(skyX,min(p.y,510.-abs(p.y-510.))/720.)).rgb;
- vec3 road=texture2D(sky,vec2(groundX,(519.+abs(p.y-519.))/720.)).rgb;
- // Break the transition at the ridge rather than stretching one scanline.
- float b=smoothstep(493.,539.,p.y);
- return mix(skyInk*(1.-.45*smoothstep(470.,516.,p.y)),road,b);
+ float distanceX=p.x+roadSpeed*t;
+ // The original sunset runs into the earth at a wandering height.
+ // Continue the last umber strokes under the moving paint.
+ float meander=16.*sin(skyX*18.84956)+9.*sin(skyX*50.26548);
+ float y=p.y+meander*smoothstep(336.,490.,p.y);
+ float horizon=510.-sqrt((y-510.)*(y-510.)+96.);
+ vec3 skyInk=texture2D(sky,vec2(skyX,horizon/720.)).rgb;
+ if(y<378.)return skyInk;
+ vec3 road=texture2D(verge,vec2(distanceX/3840.,(p.y-360.)/360.)).rgb;
+ return mix(skyInk,road,smoothstep(378.,570.,y));
 }
 vec3 passing(vec3 under,vec2 p){
  if(time<30.)return under;
@@ -235,9 +239,6 @@ void main(){
  #else
  col=passing(col,p-vec2(look*groundDepth(550.),0.));
  #endif
- if(p.x<205. && p.y>630.){
-  col=mix(col,texture2D(paint,art).rgb,smoothstep(631.,647.,p.y)*(1.-smoothstep(181.,205.,p.x))*smoothstep(108.,138.,p.x));
- }
  // Shade the same moving road beneath the horse and wagon.
  if(p.y>475.){
   float contact=spot(h,vec2(765,602),vec2(257,89))+spot(v,vec2(344,567),vec2(169,70));
@@ -395,15 +396,15 @@ void main(){
 `
 export async function makeCaravan(T,sources){
  const loader=new T.TextureLoader()
- const [paint,sky,masks,atlas]=await Promise.all((sources?.slice(0,4)||['./caravan-clean.jpg','./caravan-under.jpg','./caravan-mask.png','./caravan-atlas.jpg']).map(async url=>{
+ const [paint,sky,masks,atlas,verge]=await Promise.all((sources?[...sources.slice(0,4),sources[5]]:['./caravan-clean.jpg','./caravan-under.jpg','./caravan-mask.png','./caravan-atlas.jpg','./verge.jpg']).map(async url=>{
   const tex=await loader.loadAsync(sources?url:url+"?v=rig1")
   tex.flipY=false
   return {value:tex}
  }))
+ sky.value.wrapS=verge.value.wrapS=T.RepeatWrapping
  const group=new T.Group()
  const pass=roadside(T,await new T.ImageLoader().loadAsync(sources?sources[4]:'./roadside.png'))
- const uniforms={look:{value:0},passInk:{value:pass.texture},paint,sky,masks,atlas,time:{value:0},fade:{value:1},eye:{value:new T.Vector3(0,0,1.1)}}
- sky.value.wrapS=T.RepeatWrapping
+ const uniforms={look:{value:0},passInk:{value:pass.texture},paint,sky,masks,atlas,verge,time:{value:0},fade:{value:1},eye:{value:new T.Vector3(0,0,1.1)}}
  const rig=makeReins()
  Object.assign(uniforms,{ropes:{value:null},ends:{value:new T.Vector4()},driver:{value:new T.Vector4()}})
  const material=new T.ShaderMaterial({uniforms,defines:sources?{FRONTAL:1}:{},side:T.DoubleSide,forceSinglePass:true,depthTest:false,transparent:true,depthWrite:false,fragmentShader,
