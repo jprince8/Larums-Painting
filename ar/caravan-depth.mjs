@@ -97,7 +97,7 @@ vec3 leg(vec3 under,vec2 p,bool fore,bool nearSide){
  vec2 root=limb[j].xy,knee=limb[j].zw;
  vec2 ankle=limb[j+1].xy,foot=limb[j+1].zw;
  vec2 hip=fore?vec2(844,410):vec2(633,381);
- vec2 joint=fore?vec2(875,495):vec2(645,467);
+ vec2 joint=fore?vec2(885,510):vec2(645,467);
  vec2 fetlock=fore?vec2(882,550):vec2(653,521);
  vec2 heel=fore?vec2(876,643):vec2(673,610);
  vec2 shift=nearSide?vec2(0):fore?vec2(27,-22):vec2(50,-20);
@@ -780,26 +780,28 @@ export function stride(seconds,grade=.068){
   const pick=i===1?1-opening:0
   const sole=[x+step+(20-step)*pick,y+step*grade*(1-pick)]
   // Roll from heel to toe as the body travels over the support.
-  const toe=((fore?-.064:.15)-.00325*step)*(1-pick)+(fore?.47:.24)*roll*opening
+  // Keep the feathered foot in line with the loaded foreleg.
+  const bearing=fore?Math.atan2(-6,93)-Math.asin((2+.77*step)/241):.15-.00325*step
+  const toe=bearing*(1-pick)+(fore?.47:.24)*roll*opening
   const lift=(fore?39:27)*arch*opening
   const foot=[sole[0],sole[1]-lift]
   // Recover the ankle from the rotating hoof rather than scaling the
   // feathering to reach the road.
   const bx=fore?-6:20,by=fore?93:89
   const ankle=[foot[0]-bx*cos(toe)+by*sin(toe),foot[1]-bx*sin(toe)-by*cos(toe)]
-  const a=fore?Math.hypot(31,85):Math.hypot(12,86)
-  const b=fore?Math.hypot(7,55):Math.hypot(8,54)
+  const a=fore?Math.hypot(41,100):Math.hypot(12,86)
+  const b=fore?Math.hypot(-3,40):Math.hypot(8,54)
   const hx=(fore?854:633)+.23*step+(fore?10:7)*arch
   // Near full extension through support. Allow the shoulder and pelvis
   // to rise and fall with the arc of each load-bearing leg.
   const dx=ankle[0]-hx
-  const reach=a+b-(fore?.21:2.8)
+  const reach=a+b-(fore?.007:2.8)
   const low=ankle[1]-Math.sqrt(Math.max(0,reach*reach-dx*dx))
   // Ease out of extension continuously. The pelvis rides higher
   // during recovery and falls as the leading hoof takes the load.
   const carry=(fore?405:379)+grade*step+step*step*.0013
   const gap=carry-low
-  const hy=low+.5*(gap+Math.hypot(gap,1.2))
+  const hy=low+.5*(gap+Math.hypot(gap,1.2))*(fore?arch*opening:1)
   const dy=ankle[1]-hy,len=Math.hypot(dx,dy)
   const along=(a*a-b*b+len*len)/(2*len)
   const across=(fore?1:-1)*Math.sqrt(Math.max(0,a*a-along*along))
