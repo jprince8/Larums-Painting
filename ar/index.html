@@ -38,6 +38,7 @@ function pause(scene){
  clearInterval(scene.monitor)
  scene.film?.pause()
  scene.rivers?.pause()
+ scene.foley?.pause()
  scene.last=null
  scene.visit?.pause()
  scene.spray?.clear()
@@ -56,7 +57,7 @@ function release(){
 function stop(){
  closed=true
  release()
- for(const scene of scenes.values())scene.visit?.dispose()
+ for(const scene of scenes.values()){scene.visit?.dispose();scene.foley?.close()}
  ar?.renderer.setAnimationLoop(null)
  ar?.controller?.stopProcessVideo()
  ar?.video?.srcObject?.getTracks().forEach(t=>t.stop())
@@ -71,7 +72,12 @@ function fail(message){
 }
 function resume(scene){
  if(active?.scene!==scene||!scene.track||document.hidden||closed)return
- if(scene.rivers||scene.clock){status(null);return}
+ if(scene.clock){
+  scene.foley?.unlock()
+  status(scene.foley?.blocked()?'Tap anywhere for sound':null)
+  return
+ }
+ if(scene.rivers){status(null);return}
  const {film,visit}=scene
  const request=scene.request={}
  scene.playing=true
@@ -115,6 +121,12 @@ function resume(scene){
 }
 $('#view').addEventListener('click',()=>{
  const scene=active?.scene
+ if(scene?.foley){
+  if(scene.foley.blocked())scene.foley.unlock()
+  else scene.foley.toggle()
+  status(null)
+  return
+ }
  if(!scene?.needsSound)return
  scene.film.muted=false
  resume(scene)
@@ -241,6 +253,11 @@ try{
    if(!scene){
     scene={opacity:0,last:null}
     scenes.set('caravan',scene)
+    import('./caravan-sound.mjs?v=wind1').then(({caravanSound})=>{
+     if(closed)return
+     scene.foley=caravanSound()
+     if(scene.track)resume(scene)
+    }).catch(()=>{})
     scene.ready=import('./caravan-depth.mjs?v=wave1').then(m=>m.makeCaravan(T)).then(relief=>{
      if(closed)return
      scene.clock=relief.uniforms.time
@@ -279,6 +296,10 @@ try{
   if(scene.clock){
    if(scene.last!==null)scene.clock.value+=(now-scene.last)/1000
    scene.last=now
+   if(scene.foley){
+    scene.foley.frame(scene.clock.value)
+    if(!scene.foley.blocked()&&!hint.hidden)status(null)
+   }
   }
   const overlay=scene.track(active.plane,now,scene.opacity)
   if(visit)visit.draw(overlay)
