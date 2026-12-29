@@ -94,8 +94,8 @@ document.addEventListener('visibilitychange',()=>{
 try{
  if(!navigator.mediaDevices?.getUserMedia)throw Error('Open this link in Safari or Chrome to use the camera.')
  const [{trackPainting},{breachAge},T,{MindARThree},{makeRelief}]=await Promise.all([
-  import('./corners.mjs?v=gallery1'),import('./timing.mjs?v=minute1'),
-  import('three'),import('./mindar-image-three.prod.js'),import('./parallax.mjs?v=canopy2')
+  import('./corners.mjs?v=gallery1'),import('./timing.mjs?v=two120'),
+  import('three'),import('./mindar-image-three.prod.js'),import('./parallax.mjs?v=two120')
  ])
  ar=new MindARThree({container:$('#view'),imageTargetSrc:'./gallery.mind',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
  ar.renderer.setClearColor(0,0)
@@ -107,7 +107,7 @@ try{
   const film=document.createElement('video')
   film.loop=film.playsInline=true
   film.preload='auto'
-  film.src=evening?'./ocean.mp4?v=minute1':'./river.mp4?v=branch1'
+  film.src=evening?'./ocean.mp4?v=two120':'./river.mp4?v=branch1'
   const texture=new T.VideoTexture(film)
   texture.colorSpace=T.SRGBColorSpace
   const scene={film,texture,opacity:0}
@@ -121,7 +121,7 @@ try{
   film.addEventListener('playing',()=>{scene.retrying=false})
   scenes.set(evening,scene)
   scene.ready=Promise.all([makeRelief(evening,texture),
-   evening?import('./spill.mjs'):import('./encounter.mjs?v=perch5')
+   evening?import('./spill.mjs'):import('./encounter.mjs?v=two120')
   ]).then(([relief,effect])=>{
    if(closed)return
    if(evening)scene.spray=effect.arSpray()

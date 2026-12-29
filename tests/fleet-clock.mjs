@@ -8,10 +8,11 @@ assert.equal(clock.advance(3,true),121)
 console.log('Continuous hull motion across the loop passed')
 
 import {breachAge} from '../ar/timing.mjs'
-for(const cue of [30,90,150,210]){
+for(const cue of [30,150,270]){
  for(const delta of [-1,0,3.06,4,9.45,27,30]){
   const age=breachAge((cue+delta)%120)
   assert(Math.abs(age-(delta-4))<1e-8)
  }
 }
-console.log('Whale approach, breach, splash and runoff repeat every minute')
+assert.ok(Math.abs(breachAge(94))>50)
+console.log('Whale approach, breach, splash and runoff repeat every two minutes')

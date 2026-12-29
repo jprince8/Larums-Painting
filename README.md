@@ -28,7 +28,7 @@ Recognition runs on the device with MindAR and Three.js. Camera images stay on t
 
 ## Automatic visits
 
-In the gallery and AR, each encounter starts after 30 seconds of playback and repeats every minute. The engine starts at 30 seconds and the plane enters at about 40 seconds. The whale surfaces at about 34 seconds. In the normal gallery only, a triple tap starts the same sequence early and resets the repeat timer.
+In the gallery and AR, each encounter starts after 30 seconds of playback and repeats every two minutes. The engine starts at 30 seconds and the plane enters at about 40 seconds. The whale surfaces at about 34 seconds. In the normal gallery only, a triple tap starts the same sequence early and resets the repeat timer.
 
 In AR, visits start automatically. Keep the frame in view. Losing tracking pauses the action until the painting returns.
 

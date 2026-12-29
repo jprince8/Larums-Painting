@@ -1,4 +1,4 @@
-import {triggerTime,repeatInterval} from './timing.mjs?v=minute1'
+import {triggerTime,repeatInterval} from './timing.mjs?v=two120'
 
 // Count only time with the painting in sight. The river film loops
 // every minute, independently of both the flypast and the robin.
