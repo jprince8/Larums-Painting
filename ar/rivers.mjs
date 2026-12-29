@@ -685,8 +685,8 @@ function riverAudio(number){
   if(!bus){
    bus=ctx.createGain()
    bus.connect(ctx.destination)
-   // Follow the seven-second reveal. Late taps and resumes need only a short fade.
-   const duration=Math.max(.55,7-time)
+   // Reach full volume four seconds into the reveal. Late taps and resumes need only a short fade.
+   const duration=Math.max(.55,4-time)
    bus.gain.setValueAtTime(0,now)
    for(let i=1;i<=32;i++){
     const u=i/32
