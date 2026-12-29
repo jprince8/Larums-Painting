@@ -198,6 +198,46 @@ function passagePainter(T,number){
    turns:[[16,24.8]],actions:[[2.5,1.45,1],[4.35,.67,.86],[8.5,1.9,-.62],
     [18.9,.96,-.67],[20.36,1.04,1],[27.2,1.45,-.8],[29.55,1.54,-.46],[32.75,1.2,.9]]}
  ]
+ // Distant birds cross in short loose groups. As in the woodland flock,
+ // wrist motion lags the shoulder and the beating yields to a banked glide.
+ function flock(t){
+  const visit=t<(second?34:35)?0:1
+  const elapsed=t-(visit?(second?54:48):(second?5.3:6.2))-1.25*sin(cycle*2.3)
+  if(elapsed<0||elapsed>13)return
+  const direction=(second?-1:1)*(visit?-1:1)
+  const count=visit?2:second?3:4
+  for(let i=0;i<count;i++){
+   const age=elapsed-[0,.35,.63,1.07][i],u=age/(9.1+.13*i)
+   if(u<0||u>1)continue
+   const x=440+direction*(u-.5)*958
+   const y=(second?133:96)+[0,17,-10,8][i]-(second?88:62)*sin(PI*u)
+     +9*sin(7*u+.55*i+visit)+visit*12
+   const beat=2*PI*age*(3.55+.095*i)+.54*sin(4*age)
+   const effort=.08+.92*ease(.5+cos(4.33*PI*u+i*.68))
+   const bank=.45*sin(u*8+.4*i)-.19
+   const size=(.8+.42*u-.065*i)*(visit?.82:1)
+   ctx.save()
+   ctx.translate(x,y+.8*effort*sin(beat+.4))
+   ctx.scale(size*direction,size)
+   ctx.globalAlpha=.82
+   for(const side of [-1,1]){
+    const arm=.23+effort*sin(beat)+side*bank
+    const hand=.13+effort*sin(beat-.83)+side*bank
+    const wing=(a,b,dx)=>[dx+side*(a*cos(arm)+b*cos(hand))*.65-.48*b,-a*sin(arm)-b*sin(hand)]
+    path(side>0?'#443831':'#594e43',[[-2,0],[2,0],wing(5,0,1.6),wing(5,7,-1.5),wing(5,2,-2),wing(4,0,-2)])
+   }
+   path('#372e29',[[-7,-1],[-2,-.7],[2,-1.7],[5,-.4],[2,.8],[-2,.7],[-7,1.5]])
+   path('#a78a62',[[-2,.2],[2,.3]],.85)
+   ctx.restore()
+  }
+ }
+
+ // A brief tail-up dabble in the shallows. Skip some visits altogether.
+ function feedingTime(index){
+  if(cycle%4===3)return Infinity
+  if(second)return index===1?9.15+.28*sin(cycle):Infinity
+  return index===0?10.7+.32*sin(cycle):Infinity
+ }
  let cycle=0
  // Shape-preserving Hermite tangents ease to a stop at changes of direction.
  function drift(track,age,key){
@@ -224,7 +264,13 @@ function passagePainter(T,number){
   const wait=sat((t-land)/(rise-land)),span=track.at(-1)[0]
   const phase=cycle*2.399+index*2.1+number
   const envelope=sin(PI*wait)**2
-  const age=span*wait+envelope*(second?.36:1.6)*sin(phase+wait*4)
+  const clock=span*wait+envelope*(second?.36:1.6)*sin(phase+wait*4)
+  const rest=second?(index?2.62:4.6):(index?11.75:25.4)
+  const length=second?1.32:2.16
+  // Lie still briefly, easing into and out of the drift.
+  const age=clock-(clock-rest)*ease((length*.94-abs(clock-rest))/(length*.53))
+  const feeding=t-feedingTime(index)
+  const tip=ease(feeding/.54)*ease((1.76-feeding)/.48)
   const swim=drift(track,age,1)+49*min(0,a)
   const curve=drift(track,age,2)+envelope*2.7*cos(phase+age*.38)
   let facing=1,dip=0,look=0
@@ -238,7 +284,7 @@ function passagePainter(T,number){
    if(!second&&height>0&&shift<-.8&&cycle>0)continue
    const u=(age-at-.24*shift)/(duration*(1+.16*cos(phase+at)))
    if(u<=0||u>=1)continue
-   const amount=ease(u/.32)*ease((1-u)/.46)
+   const amount=ease(u/.32)*ease((1-u)/.46)*ease((abs(clock-rest)-length*.4)/.55)*ease((abs(feeding-.88)-1.)/.6)
    if(height>0)dip=height*amount
    else look=-height*amount
   }
@@ -250,15 +296,18 @@ function passagePainter(T,number){
   const alt=approach*25+approach**2*24+run*2.6+1.65*sin(PI*kick)**2+flight*17+flight**2*11
   const reach=1-ease((a+.12)/.56)+ease((b+.29)/.45)
   const beat=(t+index*.23)*PI*2*3.55
-  return {x,y,alt,s,dir,beat,reach,a,b,index,facing,dip,look,kick}
+  return {x,y,alt,s,dir,beat,reach,a,b,index,facing,dip,look,kick,tip}
  }
  function mallard(d,mirror){
-  const {x,y,alt,s,dir,beat,reach,a,b,index,facing,dip,look,kick}=d
+  const {x,y,alt,s,dir,beat,reach,a,b,index,facing,dip,look,kick,tip}=d
   if(x< -60||x>940)return
   ctx.save()
   ctx.translate(x,y);ctx.scale(s*dir,s*(mirror?-1:1))
-  ctx.translate(0,-alt-2.8-1.5*reach*sin(beat+.6))
-  ctx.rotate(.09*dip-.04*look-.22*max(ease((b+.28)/.46),1-ease(abs(a)/.6)))
+  if(tip>0){
+   ctx.beginPath();ctx.rect(-30,-48,60,50);ctx.clip()
+  }
+  ctx.translate(0,tip*4-alt-2.8-1.5*reach*sin(beat+.6))
+  ctx.rotate(1.19*tip*facing+.09*dip-.04*look-.22*max(ease((b+.28)/.46),1-ease(abs(a)/.6)))
   const hen=index===1
   const ink='#342d27',breast=hen?'#95633b':'#723c27',feather=hen?'#795333':'#777364'
   function wing(side){
@@ -284,7 +333,7 @@ function passagePainter(T,number){
   oval(hen?'#ac7845':'#c4b8a0',[-3*facing,.2],7+3*abs(facing),4.4)
   oval(feather,[-4*facing,-2.6],6+3.3*abs(facing),3.5,.04)
   path(hen?'#583925':'#494941',[[-12*facing,-3],[-6*facing,-1]],2.7)
-  const hx=(9+reach*4+3*dip-2*look)*facing,hy=-8+7*dip+reach*2.2-2.7*look-1.2*ease((b+.95)/.6)
+  const hx=(9+reach*4+3*dip-2*look)*facing,hy=-8+7*dip+7*tip+reach*2.2-2.7*look-1.2*ease((b+.95)/.6)
   path(breast,[[7*facing,0],[hx,hy]],7)
   oval(hen?'#805434':'#233f34',[hx,hy],4.9,4.5)
   oval(hen?'#bb8e50':'#506856',[hx-1,hy-2],3.1,1.7,-.15)
@@ -325,6 +374,12 @@ function passagePainter(T,number){
   for(const event of [land,land+.34]){
    const hit=duck(event,index)
    impact([hit.x,hit.y],t-event,s*(event===land?1:.69),dir,1.15)
+  }
+  for(const offset of [.37,1.52]){
+   const at=feedingTime(index)+offset
+   if(t<at||t-at>=2.8)continue
+   const hit=duck(at,index)
+   impact([hit.x+dir*hit.facing*8,hit.y],t-at,.64*s,dir,.34)
   }
   // The alternating feet slap the surface while the wings lift the body.
   for(let k=0;k<=steps;k++){
@@ -456,6 +511,7 @@ function passagePainter(T,number){
     for(const d of ducks)disturbance(t,d)
    })
    band(0,0,()=>{
+    flock(t)
     boat(t,false)
     for(const d of ducks)footSpray(t,d)
     for(const d of ducks)mallard(d,false)
@@ -508,6 +564,23 @@ vec3 flow(vec2 q){
 // painted channel from the arch, then the raised edges of the rooftops.
 uniform float opening;
 float bell(float d){return exp(-d*d);}
+// Slow rising wisps. The plume widens as it drifts and loses contrast
+// in the clouds. Sample the original paint to break up the soft edges.
+float wisp(vec2 p,vec2 stack,float extent,float breeze,float seed){
+ float h=stack.y-p.y;
+ if(h<=0.||h>=extent||abs(p.x-stack.x)>112.)return 0.;
+ float u=h/extent;
+ float age=t-h/15.;
+ float pulse=sin(age*1.13+seed)+.52*sin(age*2.3+seed*.7);
+ float spread=3.1+u*(15.+3.*pulse);
+ float center=stack.x+breeze*h*(.09+.55*u)+u*(9.*sin(.79*age+seed)+4.*pulse);
+ vec2 brush=vec2(342.+(p.x-stack.x)*1.6,314.+19.*age+seed*27.);
+ float grit=textureLod(paintLayer,coords(brush),2.).g-.4;
+ float gap=(p.x-center)/spread+grit*.62;
+ float body=bell(gap)+.46*bell((gap+.62*sin(age*1.31))*.62);
+ float strength=.16+.043*pulse+.05*sin(.45*age+seed);
+ return strength*body*smoothstep(0.,3.,h)*(1.-smoothstep(.12,1.,u))*clamp(1.+grit,.55,1.4);
+}
 vec3 awaken(vec3 live,vec2 q,vec3 mask){
  vec2 origin=mix(vec2(754.,478.),vec2(181.,442.),second);
  vec2 d=q-origin;
@@ -609,6 +682,14 @@ void main(){
   c=mix(c,reflection.rgb,reflection.a*texture2D(motion,coords(r)).r*(.77+.14*wave));
  }
  if(opening>.5&&t<7.)c=awaken(c,q,mask);
+ if(point.y<255.){
+  vec2 skyPoint=point-eye*.031;
+  vec4 birds=texture2D(actors,skyPoint/vec2(880.,920.));
+  c=mix(c,birds.rgb,birds.a*smoothstep(.08,.78,mask.b));
+  float smoke=second>.5?wisp(farPoint,vec2(394.,240.),105.,-.89,2.):
+    wisp(nearPoint,vec2(199.,68.),85.,1.,1.)+.84*wisp(nearPoint,vec2(308.,173.),116.,.92,4.);
+  c=mix(c,vec3(.87,.83,.74),smoke*smoothstep(1.,6.,t));
+ }
  vec4 ink=texture2D(actors,vec2(r.x,min(r.y,659.5))/vec2(880.,920.));
  vec2 hullDelta=abs(r-anchors[0].xy);
  float radius=max(.18,anchors[0].z);

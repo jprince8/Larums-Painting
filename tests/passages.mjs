@@ -5,7 +5,7 @@ const src=readFileSync(new URL('../ar/rivers.mjs',import.meta.url),'utf8').split
 for(const number of [1,2]){
  const ctx=new Proxy({},{get:(obj,key)=>obj[key]??(()=>{})})
  const sandbox={Path2D:class{},document:{createElement:()=>({getContext:()=>ctx})},T:{CanvasTexture:class{}},number}
- const {view,duck,landing,takeoff,when,start,finish,period,update,impacts,cadence,paddle,surface}=vm.runInNewContext(src.replace('return {texture,update}','return {view,duck,landing,takeoff,when,start,finish,period,update,impacts,cadence,paddle,surface}')+';passagePainter(T,number)',sandbox)
+ const {view,duck,landing,takeoff,when,start,finish,period,update,impacts,cadence,paddle,surface,feedingTime}=vm.runInNewContext(src.replace('return {texture,update}','return {view,duck,landing,takeoff,when,start,finish,period,update,impacts,cadence,paddle,surface,feedingTime}')+';passagePainter(T,number)',sandbox)
  assert(finish+3.35<period)
  // Test the actual packed GPU uniforms. A wave centre must stay put
  // after the moving object leaves the contact point.
@@ -59,6 +59,17 @@ for(const number of [1,2]){
  let lastRoute
  for(let visit=0;visit<5;visit++){
   update(period*visit+9)
+  const feeder=number===1?0:1
+  const at=feedingTime(feeder)
+  if(visit%4===3)assert(!Number.isFinite(at))
+  else{
+   assert.equal(duck(at-.01,feeder).tip,0)
+   assert.equal(duck(at+.85,feeder).tip,1)
+   assert.equal(duck(at+1.8,feeder).tip,0)
+   const contact=duck(at+.37,feeder)
+   update(visit*period+at+.47)
+   assert(impacts.some((v,i)=>i%4===0&&Math.abs(v-contact.x-8*contact.dir*contact.facing)<.01&&Math.abs(impacts[i+2]-.1)<.001))
+  }
   let simultaneous=0,quiet=0,closest=Infinity
   const route=[]
   for(let t=landing(1);t<takeoff(0)-.3;t+=.05){
