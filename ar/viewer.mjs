@@ -279,7 +279,7 @@ try{
      scene.foley=caravanSound(session.context)
      if(scene.track)resume(scene)
     }).catch(()=>{})
-    scene.ready=import('./caravan-depth.mjs?v=gait3').then(m=>m.makeCaravan(T)).then(relief=>{
+    scene.ready=import('./caravan-depth.mjs?v=walk4').then(m=>m.makeCaravan(T)).then(relief=>{
      if(closed)return
      scene.clock=relief.uniforms.time
      scene.track=trackPainting(T,ar,relief)
