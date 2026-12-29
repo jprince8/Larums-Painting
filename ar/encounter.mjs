@@ -3,7 +3,7 @@ import {flightClock} from './flight-clock.mjs?v=branch1'
 import {flight,entry,leadIn,duration} from './flight.mjs?v=branch1'
 import {flightSounds,soundEnd} from './flight-sounds.mjs?v=branch1'
 import {closeRobin} from './robin.mjs?v=canopy2'
-import {paintedRobin} from './painted.mjs'
+import {paintedRobin} from './painted.mjs?v=rim4'
 import {touchdown,leave,end} from './visit.mjs'
 import {woodlandPose} from './woodland.mjs'
 

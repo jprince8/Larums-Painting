@@ -103,8 +103,24 @@ export function paintedRobin(renderer,opening,eye){
  // this small patch, with the painted feet fixed to the moving branch.
  const target=new T.WebGLRenderTarget(72,72,{samples:4})
  const patch=new T.Scene(),view=new T.Camera()
- const sprite=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
-  map:target.texture,transparent:true,depthTest:false,depthWrite:false}))
+ const sprite=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+  uniforms:{paint:{value:target.texture}},transparent:true,depthTest:false,depthWrite:false,
+  // Clip in painting coordinates before the tracked perspective transform.
+  // The close-up bird uses its own unrestricted pass.
+  vertexShader:`varying vec2 st,aperture;
+   void main(){
+    st=uv;
+    vec4 p=modelMatrix*vec4(position,1.);
+    aperture=p.xy;
+    gl_Position=projectionMatrix*p;
+   }`,
+  fragmentShader:`uniform sampler2D paint;
+   varying vec2 st,aperture;
+   void main(){
+    if(max(abs(aperture.x),abs(aperture.y))>.5)discard;
+    gl_FragColor=texture2D(paint,st);
+    #include <colorspace_fragment>
+   }`}))
  sprite.frustumCulled=false
  patch.add(sprite)
  const point=new T.Vector3(),direction=new T.Vector3(),clear=new T.Color()
