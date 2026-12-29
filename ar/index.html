@@ -38,6 +38,7 @@ function pause(scene){
  clearInterval(scene.monitor)
  scene.film?.pause()
  scene.rivers?.pause()
+ scene.last=null
  scene.visit?.pause()
  scene.spray?.clear()
 }
@@ -70,7 +71,7 @@ function fail(message){
 }
 function resume(scene){
  if(active?.scene!==scene||!scene.track||document.hidden||closed)return
- if(scene.rivers){status(null);return}
+ if(scene.rivers||scene.clock){status(null);return}
  const {film,visit}=scene
  const request=scene.request={}
  scene.playing=true
@@ -129,7 +130,7 @@ try{
   import('./corners.mjs?v=gallery1'),import('./timing.mjs?v=two120'),
   import('three'),import('./mindar-image-three.prod.js'),import('./parallax.mjs?v=two120')
  ])
- ar=new MindARThree({container:$('#view'),imageTargetSrc:'./gallery.mind?v=rivers8',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
+ ar=new MindARThree({container:$('#view'),imageTargetSrc:'./gallery.mind?v=caravan32',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
  ar.renderer.setClearColor(0,0)
  ar.renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,1440/Math.max(innerWidth,innerHeight)))
  // Fetch the matching artwork on first sight. Retain its paused position
@@ -227,6 +228,36 @@ try{
   anchor.onTargetLost=()=>{if(active?.plane===plane)release()}
  })
 
+ const caravanRegions=[...regions.slice(0,7),[.48,.17,.5]]
+ caravanRegions.forEach(([x,y,size],index)=>{
+  const anchor=ar.addAnchor(24+index)
+  const plane=new T.Mesh(new T.PlaneGeometry(1/size,.5/size))
+  plane.position.set((.5-x-size/2)/size,(y+size/2-.5)*.5/size,0)
+  plane.visible=false
+  anchor.group.add(plane)
+  anchor.onTargetFound=()=>{
+   if(closed)return
+   let scene=scenes.get('caravan')
+   if(!scene){
+    scene={opacity:0,last:null}
+    scenes.set('caravan',scene)
+    scene.ready=import('./caravan-depth.mjs').then(m=>m.makeCaravan(T)).then(relief=>{
+     if(closed)return
+     scene.clock=relief.uniforms.time
+     scene.track=trackPainting(T,ar,relief)
+    })
+   }
+   if(active?.scene===scene){active.plane=plane;return}
+   release()
+   active={scene,plane}
+   status('Opening Gypsy Caravan…')
+   scene.ready.then(()=>resume(scene)).catch(()=>{
+    if(active?.scene===scene)fail('Unable to open the painting. Check your connection and try again.')
+   })
+  }
+  anchor.onTargetLost=()=>{if(active?.plane===plane)release()}
+ })
+
  await ar.start()
  if(closed)stop()
  else if(!active)status('Point at a painting')
@@ -245,6 +276,10 @@ try{
   const frame=film&&Math.floor(film.currentTime*30)
   if(film&&frame!==scene.frame){scene.frame=frame;texture.needsUpdate=true}
   const now=performance.now()
+  if(scene.clock){
+   if(scene.last!==null)scene.clock.value+=(now-scene.last)/1000
+   scene.last=now
+  }
   const overlay=scene.track(active.plane,now,scene.opacity)
   if(visit)visit.draw(overlay)
   else ar.renderer.render(ar.scene,ar.camera)
