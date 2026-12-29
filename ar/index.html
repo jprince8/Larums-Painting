@@ -5,55 +5,40 @@
 <style>
 body{margin:0;background:#101b19;color:#fff8e4;font:16px/1.45 system-ui;text-align:center}
 #view,main,header{position:fixed;inset:0;overflow:hidden}
-#view{isolation:isolate}main{background:linear-gradient(#07171233,#061411ed 90%),var(--artwork) center/cover;display:grid;align-content:center;justify-items:center;padding:20px;text-shadow:0 2px 12px black}
-h1{font:normal clamp(36px,9vw,72px) Georgia;margin:6px}small{letter-spacing:.32em}
-p{max-width:340px;margin:6px auto 20px}
+#view{isolation:isolate}
+main{display:grid;align-content:center;justify-items:center;padding:20px;background:#101b19}
+main[hidden],header[hidden]{display:none}
+main a{color:inherit;padding:12px}
+p{max-width:340px}
 button,span{font:600 15px system-ui;color:inherit;background:#0b191ae6;border:1px solid #ffffff55;border-radius:30px;padding:12px 20px}
-button{cursor:pointer}#start{background:#f6e7c5;color:#162520;padding:15px 34px}
-header{bottom:auto;top:max(18px,env(safe-area-inset-top));padding:8px;pointer-events:none}span{display:inline-block}
-[hidden]{display:none}
+button{cursor:pointer;background:#f6e7c5;color:#162520}
+header{bottom:auto;top:max(18px,env(safe-area-inset-top));padding:8px;pointer-events:none}
+span{display:inline-block}
 #view,#view *{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-.options{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-fieldset{display:flex;min-width:0;gap:4px;border:1px solid #ffffff70;border-radius:24px;background:#0b191ad9;padding:4px;margin:0}
-label{cursor:pointer;white-space:nowrap;font:600 14px system-ui;padding:10px 14px;border-radius:20px}
-label:has(:checked){background:#f6e7c5;color:#162520;text-shadow:none}
-label:focus-within{outline:2px solid white}
-input{position:absolute;width:1px;opacity:0}main{overflow:auto;align-content:safe center}
-@media(max-height:440px){main{padding:4px;overflow:auto}label{padding:9px 10px}.options{margin-bottom:6px}h1{font-size:29px}p{font-size:14px;margin:0 auto 8px}#start{padding:10px 26px}small{display:none}}
-@media(max-height:330px){p{max-width:520px;font-size:12px}main a{display:none}h1{font-size:24px}}
 </style>
 <script type="importmap">{"imports":{"three":"./three.module.js","three/addons/renderers/CSS3DRenderer.js":"./CSS3DRenderer.js"}}</script>
-<script>
-const evening=new URLSearchParams(location.search).get('painting')==='evening'
-document.documentElement.style.setProperty('--artwork',evening?'url(evening.jpg)':'url(target.jpg)')
-</script>
 <div id="view"></div>
-<header hidden><span>Aim at the trees or river • Step back if needed</span></header>
-<main><small>LARUMS</small><h1>Autumn Water</h1>
-<p>Turn your phone sideways and point it at the painting. Sound starts with the animation. Use browser Back to leave. Your camera stays on this device.</p>
-<div class="options"><fieldset aria-label="Tracking method"><label><input type="radio" name="tracking" value="frame" checked>Green band</label><label><input type="radio" name="tracking" value="original">Painting only</label></fieldset>
-<fieldset aria-label="View"><label><input type="radio" name="view" value="flat" checked>Original</label><label><input type="radio" name="view" value="depth">3D parallax</label></fieldset></div>
-<button id="start" disabled>Loading…</button><a style="color:inherit;padding:12px" href="../">Back to painting</a></main>
+<header role="status"><span>Opening camera…</span></header>
+<main hidden><p role="alert"></p><button>Try again</button><a href="../">Back to painting</a></main>
 <script type="module">
-const $=s=>document.querySelector(s),start=$('#start'),hint=$('header')
+const evening=new URLSearchParams(location.search).get('painting')==='evening'
+const $=s=>document.querySelector(s),hint=$('header')
+const aim=evening?'Aim at the sails or boats':'Aim at the trees or river'
 if(evening){
  document.title='Evening Passage · Larums'
- $('h1').textContent='Evening Passage'
- $('header span').textContent='Aim at the sails or boats • Step back if needed'
- $('label').lastChild.textContent='Gold frame'
  $('main a').href='../evening.html'
 }
+$('button').onclick=()=>location.reload()
 let ar,visit,spray,found=false
 const film=document.createElement('video')
 film.loop=film.playsInline=true
 film.preload='metadata'
-const depth=$('input[value="depth"]')
-function chooseView(){
- if(evening||!film.src)film.src=evening?(depth.checked?'./ocean.mp4?v=minute1':'./evening.mp4?v=minute1'):'./river.mp4'
- $('p').textContent=depth.checked?'Turn sideways and move gently left or right to look into the scene. Sound is on. Use Back to leave.':'Turn your phone sideways and point it at the painting. Sound starts with the animation. Use browser Back to leave. Your camera stays on this device.'
+film.src=evening?'./ocean.mp4?v=minute1':'./river.mp4'
+let needsSound=false
+function showHint(){
+ hint.hidden=found&&!needsSound
+ $('header span').textContent=found?'Tap anywhere for sound':aim+' • Step back if needed'
 }
-document.querySelectorAll('input[name="view"]').forEach(el=>el.onchange=chooseView)
-chooseView()
 addEventListener('pagehide',()=>{
   found=false
   spray?.clear()
@@ -71,94 +56,97 @@ function fail(message){
   film.pause()
   $('main').hidden=false
   $('p').textContent=message
-  start.textContent='Reload'
-  start.disabled=false
-  start.onclick=()=>location.reload()
+  hint.hidden=true
+  ar?.renderer.setAnimationLoop(null)
+  ar?.controller?.stopProcessVideo()
 }
 try{
- const [{frameAssist},{breachAge},effect,T,{MindARThree}]=await Promise.all([
+ if(!navigator.mediaDevices?.getUserMedia)throw Error('Open this link in Safari or Chrome to use the camera.')
+ const [{frameAssist},{breachAge},effect,T,{MindARThree},{makeRelief}]=await Promise.all([
   import('./corners.mjs?v=budget1'),import('./timing.mjs?v=minute1'),
-  evening?import('./spill.mjs'):import('./encounter.mjs?v=minute1'),
-  import('three'),import('./mindar-image-three.prod.js')
+  evening?import('./spill.mjs'):import('./encounter.mjs?v=direct1'),
+  import('three'),import('./mindar-image-three.prod.js'),import('./parallax.mjs?v=minute1')
  ])
  if(evening)spray=effect.arSpray()
- if(!navigator.mediaDevices?.getUserMedia) throw Error('Open this link in Safari or Chrome over HTTPS to use the camera.')
- start.disabled=false
- start.textContent='Start camera'
- start.onclick=async()=>{
-  start.disabled=true
-  start.textContent='Opening camera…'
-  try{
-   window.dispatchEvent(new CustomEvent("film-ready",{detail:film}))
-   const texture=new T.VideoTexture(film)
-   texture.colorSpace=T.SRGBColorSpace
-   const paint=new T.MeshBasicMaterial({map:texture,transparent:true,opacity:0})
-   ar=new MindARThree({container:$('#view'),imageTargetSrc:evening?'./evening.mind':'./sections.mind',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
-   // A phone may report 3–4 physical pixels per CSS pixel. Match the
-   // overlay to the film resolution without supersampling the camera.
-   ar.renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,1440/Math.max(innerWidth,innerHeight)))
-   const band=$('input[name="tracking"]:checked').value==='frame'
-   const useDepth=depth.checked
-   visit=evening?null:effect.encounter(ar,useDepth)
-   function resumePainting(){
-    if(!found||document.hidden)return
-    visit?.resume()
-    film.play().catch(e=>{if(found&&e.name!=='AbortError')fail('Tap Reload and allow audio playback.')})
-   }
-   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){visit?.pause();spray?.clear();film.pause()}
-    else resumePainting()
-   })
-   document.querySelectorAll('fieldset').forEach(el=>el.disabled=true)
-   // Offsets use full-image
-   // coordinates from top left, while Three uses a centred, y-up plane.
-   const regions=[[0,0,1],[0,0,.6],[.4,0,.6],[0,.4,.6],[.4,.4,.6],[.2,.2,.6],[0,.4,.5],[.34,.57,.34]]
-   let active=null
-   regions.forEach(([x,y,size],index)=>{
-    const anchor=ar.addAnchor(index)
-    const plane=new T.Mesh(new T.PlaneGeometry(1/size,2/(3*size)),paint)
-    plane.position.set((.5-x-size/2)/size,(y+size/2-.5)*2/(3*size),0)
-    plane.visible=false
-    anchor.group.add(plane)
-    anchor.onTargetFound=()=>{
-     if(active) active.visible=false
-     active=plane
-     plane.visible=found=true
-     hint.hidden=true
-     resumePainting()
-    }
-    anchor.onTargetLost=()=>{
-     if(active!==plane)return
-     active=null
-     plane.visible=found=false
-     paint.opacity=0
-     hint.hidden=false
-     spray?.clear()
-     visit?.pause()
-     film.pause()
-    }
-   })
-   // Unlock playback during the Start tap, before async camera permission.
-   film.play().then(()=>{if(!found)film.pause()}).catch(()=>{})
-   const relief=useDepth?await (await import('./parallax.mjs?v=minute1')).makeRelief(evening,texture):null
-   const assist=frameAssist(T,ar,paint,band,evening,relief)
-   await ar.start()
-   $('main').hidden=true
-   hint.hidden=found
-   ar.renderer.setAnimationLoop(()=>{
-    if(found && film.readyState>=2) paint.opacity=Math.min(1,paint.opacity+.05)
-    const now=performance.now()
-    const overlay=assist(active,now)
-    ar.renderer.render(ar.scene,ar.camera)
-    visit?.draw(now,overlay,active)
-    if(spray&&found&&!document.hidden){
-     spray.update(breachAge(film.currentTime),overlay?.visible&&((u,v)=>{
-      const point=new T.Vector3(u-.5,.5-v,0).applyMatrix4(overlay.matrix).project(ar.camera)
-      return [(1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2]
-     }))
-    }
-   })
-  }catch(e){fail(e?.message || 'Allow camera access in your browser and try again.')}
+ window.dispatchEvent(new CustomEvent("film-ready",{detail:film}))
+ const texture=new T.VideoTexture(film)
+ texture.colorSpace=T.SRGBColorSpace
+ const paint=new T.MeshBasicMaterial({map:texture,transparent:true,opacity:0})
+ ar=new MindARThree({container:$('#view'),imageTargetSrc:evening?'./evening.mind':'./sections.mind',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
+ // A phone may report 3–4 physical pixels per CSS pixel. Match the
+ // overlay to the film resolution without supersampling the camera.
+ ar.renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,1440/Math.max(innerWidth,innerHeight)))
+ visit=evening?null:effect.encounter(ar)
+ // A new page may have no audio activation even after the gallery tap.
+ // Keep tracking and animation running if the browser requires a gesture.
+ function resumePainting(){
+  if(!found||document.hidden)return
+  visit?.resume()
+  film.play().then(()=>{
+   if(found&&visit?.soundBlocked()){needsSound=true;showHint()}
+  }).catch(e=>{
+   if(!found||e.name==='AbortError')return
+   if(e.name!=='NotAllowedError'||film.muted)return fail('Unable to play the animation. Please try again.')
+   film.muted=needsSound=true
+   showHint()
+   resumePainting()
+  })
  }
-}catch(e){fail(e.message)}
+ $('#view').addEventListener('click',()=>{
+  if(!found||!needsSound)return
+  film.muted=needsSound=false
+  showHint()
+  resumePainting()
+ })
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){visit?.pause();spray?.clear();film.pause()}
+  else resumePainting()
+ })
+ // Offsets use full-image
+ // coordinates from top left, while Three uses a centred, y-up plane.
+ const regions=[[0,0,1],[0,0,.6],[.4,0,.6],[0,.4,.6],[.4,.4,.6],[.2,.2,.6],[0,.4,.5],[.34,.57,.34]]
+ let active=null
+ regions.forEach(([x,y,size],index)=>{
+  const anchor=ar.addAnchor(index)
+  const plane=new T.Mesh(new T.PlaneGeometry(1/size,2/(3*size)),paint)
+  plane.position.set((.5-x-size/2)/size,(y+size/2-.5)*2/(3*size),0)
+  plane.visible=false
+  anchor.group.add(plane)
+  anchor.onTargetFound=()=>{
+   if(active) active.visible=false
+   active=plane
+   plane.visible=found=true
+   showHint()
+   resumePainting()
+  }
+  anchor.onTargetLost=()=>{
+   if(active!==plane)return
+   active=null
+   plane.visible=found=false
+   paint.opacity=0
+   showHint()
+   spray?.clear()
+   visit?.pause()
+   film.pause()
+  }
+ })
+ const [relief]=await Promise.all([makeRelief(evening,texture),ar.start()])
+ const assist=frameAssist(T,ar,paint,false,evening,relief)
+ showHint()
+ ar.renderer.setAnimationLoop(()=>{
+  if(found && film.readyState>=2) paint.opacity=Math.min(1,paint.opacity+.05)
+  const now=performance.now()
+  const overlay=assist(active,now)
+  ar.renderer.render(ar.scene,ar.camera)
+  visit?.draw(now,overlay,active)
+  if(spray&&found&&!document.hidden){
+   spray.update(breachAge(film.currentTime),overlay?.visible&&((u,v)=>{
+    const point=new T.Vector3(u-.5,.5-v,0).applyMatrix4(overlay.matrix).project(ar.camera)
+    return [(1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2]
+   }))
+  }
+ })
+}catch(e){
+ fail(e?.message||'Allow camera access for this site in your browser, then try again.')
+}
 </script></html>

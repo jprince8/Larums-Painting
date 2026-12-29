@@ -8,14 +8,13 @@ import {eyeFromPose,reference} from './relief.mjs?v=banks1'
 
 // One clock for the flypast, propeller, landing and robin. The river film
 // loops independently and may wrap while the visit is in progress.
-export function encounter(ar,parallax){
+export function encounter(ar){
  const {renderer}=ar
  const opening=new T.Matrix4(),eye=new T.Vector3(0,0,reference)
- const flat=new T.Vector3(0,0,reference)
  const oils=new T.TextureLoader().load(new URL('./impasto.webp',import.meta.url).href)
  let car,bird,audio
  const sources=new Set()
- // Unlock Web Audio on Start camera, while the user gesture is active.
+ // A suspended context gets another resume attempt on the sound gesture.
  function unlock(){
   try{
    audio??=new AudioContext()
@@ -71,7 +70,7 @@ export function encounter(ar,parallax){
   try{
    renderer.clearDepth()
    if(age<33){
-    car??=flight(renderer,oils,opening,parallax?eye:flat)
+    car??=flight(renderer,oils,opening,eye)
     car(age)
    }else{
     bird??=closeRobin(renderer,oils,opening,eye)
@@ -79,5 +78,5 @@ export function encounter(ar,parallax){
    }
   }finally{renderer.autoClear=clear}
  }
- return {draw,resume,pause,dispose(){pause();audio?.close().catch(()=>{})}}
+ return {draw,resume,pause,soundBlocked:()=>audio?.state==='suspended',dispose(){pause();audio?.close().catch(()=>{})}}
 }
