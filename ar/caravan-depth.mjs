@@ -1,8 +1,9 @@
-import {roadside} from './roadside.mjs'
+import {roadside,encounter} from './roadside.mjs?v=depart1'
 // All coordinates in the 1440 by 720 study, y down.
 const fragmentShader=`
 uniform sampler2D paint,sky,masks,atlas,passInk,verge;
-uniform float time,fade;
+uniform float time,fade,answer;
+uniform vec2 visit;
 uniform vec4 driver,ends,ropes[65];
 uniform vec3 eye;
 varying vec2 art;
@@ -88,7 +89,7 @@ float signal(float t){
 vec3 leg(vec3 under,vec2 p,bool fore,bool nearSide,float cycle,float bob){
  float u=fract(cycle+(fore?.75:0.)+(nearSide?0.:.5));
  float swing=clamp((u-.62)/.38,0.,1.);
- float lift=sin(3.14159265*swing);
+ float lift=sin(3.14159265*swing)*smoothstep(2.92,3.95,time);
  // Continuous speed through planting and breakover.
  float foot=roadSpeed*1.5*(.31-u+smoothstep(0.,1.,swing));
  vec2 hip=fore?vec2(844,410):vec2(633,381);
@@ -196,7 +197,7 @@ vec3 carriage(vec2 v,float a,float t){
 }
 vec3 landscape(vec2 p,float t){
  float skyX=p.x/1440.+t/240.;
- float distanceX=p.x+roadSpeed*t;
+ float distanceX=p.x+roadSpeed*(t-5.);
  // The original sunset runs into the earth at a wandering height.
  // Continue the last umber strokes under the moving paint.
  float meander=16.*sin(skyX*18.84956)+9.*sin(skyX*50.26548);
@@ -209,23 +210,31 @@ vec3 landscape(vec2 p,float t){
  return mix(skyInk,road,smoothstep(378.,570.,y));
 }
 vec3 passing(vec3 under,vec2 p){
- if(time<30.)return under;
- float age=mod(time-30.,120.);
- if(age>32.)return under;
- float kind=mod(floor((time-30.)/120.),3.);
+ float kind=visit.x,age=visit.y;
+ if(kind<0.)return under;
  float speed=kind==1.?roadSpeed-60.:roadSpeed;
  float start=kind==0.?1710.:kind==1.?1550.:1708.;
- float base=kind==1.?554.:550.;
+ float base=kind==0.?602.:kind==1.?554.:550.;
  float pathX=start-speed*age;
  base+=grade()*(pathX-720.);
  vec2 local=p-vec2(pathX,base);
  if(kind==1.)local.y-=grade()*local.x*smoothstep(-70.,-8.,local.y);
  if(kind==2.)local.x+=105.*max(0.,age-3.23);
- if(kind==0.)local*=vec2(.96,.92);
+ // Seat the root flare on the inclined verge. Only grade the foot
+ // of the trunk so the crown stays upright.
+ if(kind==0.){
+  local.y-=grade()*local.x*smoothstep(-148.,-18.,local.y);
+  local*=vec2(.96,.92);
+ }
  if(abs(local.x)>398.||local.y< -702.||local.y>16.)return under;
  vec4 dab=texture2D(passInk,(local+vec2(400.,703.))/vec2(800.,720.));
  float span=kind==1.?36.:kind==0.?181.:215.;
  float shadow=spot(local,vec2(0.,2.),vec2(span,9.));
+ if(kind==0.){
+  shadow=max(shadow,spot(local,vec2(6.,-10.),vec2(158.,24.)));
+  float dirt=texture2D(verge,vec2((p.x+(time-5.)*roadSpeed)/3840.,(base+local.y-360.)/464.)).r;
+  dab.a*=1.-smoothstep(-18.,4.,local.y+clamp(dirt,0.,.6)*19.);
+ }
  if(kind==2.)shadow*=1.-smoothstep(2.78,3.7,age);
  under*=1.-.56*shadow;
  return mix(under,dab.rgb*vec3(.85,.84,.9),dab.a);
@@ -261,20 +270,23 @@ vec3 awakening(vec2 p,vec3 live){
  float fire=bell((time-.48)/.32)*spark(d)+pane*.43*bell((time-.86)/.67);
  float rims=rimFire(p,vec2(269,419),vec2(68,159),.93)
            +rimFire(p,vec2(436,514),vec2(65,101),1.18);
- // A glint runs down the photographed curve of the rein to the bit.
- float u=clamp((time-1.49)/1.68,0.,1.);
- float x=587.+446.*u;
- float y=235.+u*(422.+u*(-471.+u*(510.-370.*u)));
- vec2 trace=p-vec2(x,y);
- float thread=smoothstep(1.38,1.62,time)*(1.-smoothstep(3.12,3.42,time));
+ // Let each pulse follow the moving leather from the hand. The
+ // leading pulse reaches the bit just as the horse takes the strain.
+ float u=clamp((time-1.63)/1.24,0.,1.);
+ float f=u*64.;
+ int n=min(63,int(f));
+ float y=mix(ropes[n].x,ropes[n+1].x,f-float(n));
+ vec2 trace=p-vec2(mix(ends.x,ends.y,u),y);
+ float thread=smoothstep(1.53,1.74,time)*(1.-smoothstep(2.88,3.18,time));
  float run=thread*(.66*spark(trace)+.24*spot(trace,vec2(0),vec2(56,13)));
- float crest=bell((time-2.67-(p.x-850.)*.0034-(330.-p.y)*.002)/.36)
+ float crest=bell((time-2.55-(p.x-850.)*.0034-(330.-p.y)*.002)/.36)
    *smoothstep(620.,835.,p.x)*(1.-smoothstep(1070.,1200.,p.x));
- float bridle=bell((time-3.23)/.29)*spark(p-vec2(1035,319));
- // Release the feet, wheels and ground in one short dissolve. Keep
- // the lower edge of the light on the retreating, live brushwork.
- float release=3.36+.11*sin(.008*p.x)+.08*grit+.11*smoothstep(380.,650.,p.y);
- float wake=smoothstep(release-.14,release+.14,time);
+ float bridle=bell((time-2.93)/.29)*spark(p-vec2(ends.y,ropes[64].x));
+ // Reveal the seated figure and reins before the first cue. The
+ // wheels and feet stay at rest until the light reaches the bridle.
+ float upper=smoothstep(401.,530.,p.x)*(1.-smoothstep(394.,447.,p.y));
+ float release=mix(2.84+.12*sin(.008*p.x),1.27,upper)+.08*grit;
+ float wake=smoothstep(release-.20,release+.20,time);
  vec3 base=mix(still,live,wake);
  float peak=max(base.r,max(base.g,base.b));
  float edge=smoothstep(.02,.21,peak);
@@ -285,7 +297,7 @@ vec3 awakening(vec2 p,vec3 live){
               *smoothstep(443.,584.,p.y);
  float skyAge=time-4.4-.0026*abs(p.x-640.)-.002*(360.-p.y);
  float afterglow=bell((skyAge+.16*sin(p.x*.014+p.y*.021))/.58);
- float wave=(kindle*.93+rims*1.65+crest*.97)*(1.-wake);
+ float wave=(kindle*.93+rims*1.65)*(1.-wake)+crest*.97;
  vec3 amber=vec3(1.,.64,.24),ivory=vec3(1.,.91,.68);
  vec3 light=amber*(fire+wave*raised+.07*kindle*edge+ground*raised)
            +ivory*(run+bridle+.29*chalk*wave+.28*ground*chalk)
@@ -393,7 +405,7 @@ void main(){
   }
   vec2 q=h-vec2(1.6*sin(walk),bob);
   float air=sin(6.*a+.33*sin(2.*a));
-  float nod=.55*headDip(t)+.31*sin(2.*walk-.2)-.18*signal(t-.25);
+  float nod=.55*headDip(t)+.31*sin(2.*walk-.2)-.18*signal(t-.25)-answer;
   float neck=smoothstep(820.,994.,q.x)*(1.-smoothstep(332.,448.,q.y));
   float tilt=.119*nod+.009*air;
   q=vec2(862.,320.)+rot(q-vec2(862.,320.),-neck*tilt);
@@ -475,7 +487,11 @@ void main(){
    float light=.64+.48*grain.r;
    vec3 leatherPaint=mix(grain,vec3(.49,.345,.235)*light,.43);
    float amount=i==0?.98:.75;
+   float ripple=time-(i==0?1.60:2.11)-1.25*u;
+   float gleam=opening*bell(ripple/.19);
+   leatherPaint+=gleam*vec3(.9,.61,.25);
    col=mix(col,leatherPaint,edge*amount);
+   col+=vec3(.17,.09,.035)*gleam*bell(d/3.5);
   }
  }
  if(opening>.5 && time<7.)col=awakening(p,col);
@@ -508,18 +524,19 @@ export async function makeCaravan(T,sources){
  Object.assign(uniforms,{original:{value:original},opening:{value:enable?1:0},motion:{value:0},
   crop:{value:frame?new T.Vector4(200/2400,180/1360,2000/2400,1000/1360):new T.Vector4(0,0,1,1)}})
  const rig=makeReins()
- Object.assign(uniforms,{ropes:{value:null},ends:{value:new T.Vector4()},driver:{value:new T.Vector4()}})
+ Object.assign(uniforms,{visit:{value:new T.Vector2()},answer:{value:0},ropes:{value:null},ends:{value:new T.Vector4()},driver:{value:new T.Vector4()}})
  const material=new T.ShaderMaterial({uniforms,defines:sources?{FRONTAL:1}:{},side:T.DoubleSide,forceSinglePass:true,depthTest:false,transparent:true,depthWrite:false,fragmentShader,
   vertexShader:`varying vec2 art;
   void main(){art=vec2(uv.x,1.-uv.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`})
  const mesh=new T.Mesh(new T.PlaneGeometry(1,1),material)
  mesh.onBeforeRender=()=>{
-  pass.update(uniforms.time.value)
   const elapsed=uniforms.time.value
-  const ramp=Math.max(0,elapsed-3.22)
-  const motion=uniforms.opening.value&&ramp<.76?3.6+ramp*ramp/1.52:elapsed
-  uniforms.motion.value=motion
-  const {data,ends,driver}=rig(motion)
+  const [kind,age]=encounter(elapsed)
+  uniforms.visit.value.set(kind,age)
+  pass.update(kind,age)
+  uniforms.motion.value=journey(elapsed)
+  uniforms.answer.value=response(elapsed)
+  const {data,ends,driver}=rig(elapsed)
   uniforms.ropes.value=data
   uniforms.ends.value.fromArray(ends)
   uniforms.driver.value.fromArray(driver)
@@ -557,14 +574,27 @@ function tug(t){
  return pulse(t,3.8,.24,.04,.33)+.73*pulse(t,4.29,.17,.04,.38)
     +.86*pulse(t,16.2,.29,.08,.38)+.74*pulse(t,16.8,.21,.03,.35)
 }
+// Integral of smoothstep velocity. No relative slip between road,
+// hooves and wheels. At seven seconds the clocks agree exactly.
+export function journey(seconds){
+ if(seconds>=7)return seconds
+ const u=Math.max(0,(seconds-3)/4)
+ return 5+4*u*u*u*(1-.5*u)
+}
+function cue(t){
+ return pulse(t,1.50,.25,.035,.29)+.92*pulse(t,2.06,.22,.05,.34)
+}
+function response(t){
+ return .19*cue(t-.26)+.27*pulse(t,2.59,.39,.07,.57)
+}
 function pose(seconds){
- const t=(seconds%24+24)%24,a=t*tau/24,w=16*a
+ const t=(journey(seconds)%24+24)%24,a=t*tau/24,w=16*a
  const bounce=2.6*sin(23*a)+1.3*sin(43*a+.6)+1.1*sin(14*a)
  const pitch=.008*sin(17*a)+.005*cos(31*a)
- const pull=tug(t)
- const lean=.044*sin(w-.88)+.023*sin(5*a)+.027*sin(23*a-1)-.063*tug(t+.08)
+ const pull=tug(t)+cue(seconds)
+ const lean=.044*sin(w-.88)+.023*sin(5*a)+.027*sin(23*a-1)-.063*tug(t+.08)-.105*cue(seconds+.08)+.055*response(seconds)
  const rise=-.7*bounce+1.7*sin(23*a-.91)+1.1*sin(w*2-.45)
- const nod=.055*sin(2*w-1.5)+.034*sin(3*a)+.07*tug(t-.18)
+ const nod=.055*sin(2*w-1.5)+.034*sin(3*a)+.07*tug(t-.18)+.105*cue(seconds-.13)
  function seat(x,y){
   return [375+1.8*sin(w-.4)+(x-375)*cos(pitch)-(y-451)*sin(pitch),
           451+bounce+(x-375)*sin(pitch)+(y-451)*cos(pitch)]
@@ -573,7 +603,7 @@ function pose(seconds){
  const other=seat(610+37*cos(.65*pull)-2*sin(.65*pull),226-5*pull-37*sin(.65*pull)-2*cos(.65*pull))
  const dip=pulse(t,1.5,1.1,.42,1.43)+.55*pulse(t,12.1,.77,.23,1.1)
     +.32*pulse(t,13.7,.47,.06,.72)-.32*pulse(t,18.8,.48,.45,1.27)
- const tilt=.55*dip+.31*sin(2*w-.2)-.18*tug(t-.25)
+ const tilt=.55*dip+.31*sin(2*w-.2)-.18*tug(t-.25)-response(seconds)
  const air=sin(6*a+.33*sin(2*a)),angle=.119*tilt+.009*air
  const bit=[862+171*cos(angle)-(5+5*tilt+1.7*air)*sin(angle)+1.6*sin(w),
   320+171*sin(angle)+(5+5*tilt+1.7*air)*cos(angle)+3.8*sin(w*2-.9)+1.1*sin(w)]

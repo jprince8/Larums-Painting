@@ -1,6 +1,16 @@
 // Isolated chalk studies. Coordinates on the 1536 x 1024 source sheet.
 // Rigid bones share a pivot at each joint. The heel moves at road speed
 // for the whole stance phase, including the short double support.
+// At road speed the oak clears in ~17.5 s, the walker in ~27 s
+// and the last rook in ~10 s. Allow for the next entrance off screen.
+export function encounter(seconds){
+ if(seconds<30)return [-1,0]
+ const phase=(seconds-30)%94
+ if(phase<18)return [0,phase]
+ if(phase>=31&&phase<60)return [1,phase-31]
+ if(phase>=71&&phase<82)return [2,phase-71]
+ return [-1,0]
+}
 export function roadside(T,sheet){
  const canvas=document.createElement('canvas')
  canvas.width=800;canvas.height=720
@@ -110,9 +120,8 @@ export function roadside(T,sheet){
   }
   g.restore()
  }
- return {texture,update(seconds){
-  const age=(seconds-30)%120,kind=Math.floor((seconds-30)/120)%3
-  if(seconds<30||age>[21,29,11][kind])return
+ return {texture,update(kind,age){
+  if(kind<0)return
   const key=kind===0?'tree':kind+'-'+Math.floor(age*60)
   if(key===last)return
   last=key
