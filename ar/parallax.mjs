@@ -86,7 +86,7 @@ void main(){
  float crown=1.-mix(smoothstep(245.,269.,p.y),
                     smoothstep(225.-17.*pine,236.-20.*pine,p.y),smoothstep(458.,544.,p.x));
  #ifdef TREES
- float edge=smoothstep(149.,215.,p.x)*(1.-smoothstep(686.,733.,p.x));
+ float edge=(1.-smoothstep(686.,733.,p.x));
  crown=max(crown,smoothstep(555.,605.,p.x)*(1.-smoothstep(246.,264.,p.y)));
  // Average subpixel twigs before keying them against the sky. Otherwise
  // a slight pan can flip a single sample from opaque to transparent.
@@ -96,6 +96,9 @@ void main(){
             +textureLod(image,st-dx+dy,0.)+textureLod(image,st+dx+dy,0.));
  }
  float leaf=1.-smoothstep(.55,.87,color.b+.55*(color.b-color.r));
+ // Pale bark stays solid. Open even the small blue gaps between west trunks.
+ float westSky=smoothstep(.40,.58,color.b)*smoothstep(.025,.083,color.b-color.r);
+ leaf=mix(1.-westSky,leaf,smoothstep(177.,217.,p.x));
  color.a=hidden.a*mix(1.,leaf,crown*edge);
  // Two registered 304 x 824 strips extend the woods. Use signed
  // coordinates outside the opening to avoid mirroring the live birches.
@@ -112,6 +115,9 @@ void main(){
   float blend=1.-smoothstep(0.,22.,inset);
   float shore=1.-smoothstep(548.,559.,y);
   float opacity=mix(shore,1.,step(450.,x));
+  // The extended bank includes the first sliver of open sky.
+  float blue=smoothstep(.4,.58,wood.b)*smoothstep(.025,.083,wood.b-wood.r);
+  opacity*=1.-blue*crown*(1.-step(450.,x));
   color=mix(color,vec4(wood,opacity),blend);
  }
  // The bank meshes overlap. Only the west bank owns the upper left twigs.
@@ -119,12 +125,17 @@ void main(){
  if(p.x<450. && p.y<300.)discard;
  #endif
  #else
+ #ifdef LANDING
+ // Redraw just the firs on descent, using the valley mesh's own UVs.
+ // Keep the sky open around individual needles.
+ if(p.y<198. || p.y>355. || p.x<510. || p.x>692.)discard;
+ #endif
  // Keep the base of the existing pine stand connected to its crowns.
  // Elsewhere, uncover the extended hillside and rocks behind the trees.
  float firs=smoothstep(466.,548.,p.x)*(1.-smoothstep(315.,368.,p.y));
  vec3 slope=mix(texture2D(landscape,st).rgb,hidden.rgb,firs);
  vec3 terrain=mix(color.rgb,slope,hidden.a);
- if(p.y<273. && p.x>70. && p.x<770.){
+ if(p.y<273. && p.x<770.){
   // Match the three-second lead-in and the end of the film's minute loop.
   vec3 sky=clouds(p,seconds+3.);
   if(seconds>57.)sky=mix(sky,clouds(p,seconds-57.),smoothstep(57.15,59.85,seconds));
@@ -151,6 +162,11 @@ void main(){
   vec3 water=textureLod(image,st+vec2(.037,-.046),0.).rgb;
   color.rgb=mix(terrain,water,ripple);
  }else color.rgb=terrain;
+ #ifdef LANDING
+ float margin=p.x-(550.-.34*(p.y-270.));
+ float needlesMask=1.-smoothstep(.29,.53,color.b);
+ color.a*=smoothstep(-7.,3.,margin)*max(needlesMask,smoothstep(266.,283.,p.y));
+ #endif
  #endif
  #endif
  #ifdef BOAT
@@ -208,7 +224,7 @@ function valley(root,uniforms,[hidden,banks,landscape]){
  grain.needsUpdate=true
  const field={...uniforms,plate:{value:hidden},grain:{value:grain},
   banks:{value:banks},landscape:{value:landscape}}
- mesh(root,'Ridge, meadow and stepped river',sceneBox,110,155,
+ const ridge=mesh(root,'Ridge, meadow and stepped river',sceneBox,110,155,
   (x,y)=>{
    // The near pines and rocky slopes are in front of the ridge. Walk the
    // underlying terrain forward to their roots before the foreground cut.
@@ -217,6 +233,13 @@ function valley(root,uniforms,[hidden,banks,landscape]){
    const depth=riverDepth(x*900,y*600)
    return clamp(Math.min(y,1-y)/.125,0,1)*(depth-(depth-.023)*descent*bank)
   },field,{RIVER:1})
+ const pines=new T.Mesh(ridge.geometry,new T.ShaderMaterial({
+  uniforms:field,defines:{RIVER:1,LANDING:1},vertexShader:vert,fragmentShader:frag,
+  side:T.DoubleSide,depthWrite:false,depthTest:false,transparent:true,forceSinglePass:true}))
+ pines.name='Firs in front of the returning plane'
+ pines.layers.set(2)
+ pines.frustumCulled=false
+ root.add(pines)
  // Separate sculpted banks. The bowed crowns and rounded birches
  // occlude the extended valley plate, including through gaps in the leaves.
  for(const left of [true,false]){

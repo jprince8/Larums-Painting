@@ -2,7 +2,8 @@ import * as T from 'three'
 import {flightClock} from './flight-clock.mjs?v=branch1'
 import {flight,entry,leadIn,duration} from './flight.mjs?v=branch1'
 import {flightSounds,soundEnd} from './flight-sounds.mjs?v=branch1'
-import {closeRobin} from './robin.mjs?v=branch1'
+import {closeRobin} from './robin.mjs?v=canopy2'
+import {paintedRobin} from './painted.mjs'
 import {touchdown,leave,end} from './visit.mjs'
 import {woodlandPose} from './woodland.mjs'
 
@@ -12,7 +13,7 @@ export function encounter(ar,eye){
  const {renderer}=ar
  const opening=new T.Matrix4()
  const oils=new T.TextureLoader().load(new URL('./impasto.webp',import.meta.url).href)
- let car,bird,audio
+ let car,bird,painted,audio
  const sources=new Set()
  // A suspended context gets another resume attempt on the sound gesture.
  function unlock(){
@@ -79,17 +80,23 @@ export function encounter(ar,eye){
     car??=flight(renderer,oils,opening,eye)
     car(age)
     camera.layers.set(1)
+    if(age>16)camera.layers.enable(2)
     renderer.render(scene,camera)
    }
    if(woodland||near){
     renderer.clearDepth()
-    bird??=closeRobin(renderer,oils,opening,eye)
-    bird(near?u:leave,near?null:woodland)
+    if(near){
+     bird??=closeRobin(renderer,oils,opening,eye)
+     bird(u)
+    }else{
+     painted??=paintedRobin(renderer,opening,eye)
+     painted(woodland)
+    }
    }
   }finally{
    camera.layers.mask=mask
    renderer.autoClear=clear
   }
  }
- return {draw,resume,pause,soundBlocked:()=>audio?.state==='suspended',dispose(){pause();audio?.close().catch(()=>{})}}
+ return {draw,resume,pause,soundBlocked:()=>audio?.state==='suspended',dispose(){pause();painted?.dispose();audio?.close().catch(()=>{})}}
 }
