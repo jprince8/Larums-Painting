@@ -5,7 +5,7 @@ const src=readFileSync(new URL('../ar/rivers.mjs',import.meta.url),'utf8').split
 for(const number of [1,2]){
  const ctx=new Proxy({},{get:(obj,key)=>obj[key]??(()=>{})})
  const sandbox={Path2D:class{},document:{createElement:()=>({getContext:()=>ctx})},T:{CanvasTexture:class{}},number}
- const {view,duck,landing,takeoff,when,start,finish,period,update,impacts,cadence,paddle,surface,feedingTime}=vm.runInNewContext(src.replace('return {texture,update}','return {view,duck,landing,takeoff,when,start,finish,period,update,impacts,cadence,paddle,surface,feedingTime}')+';passagePainter(T,number)',sandbox)
+ const {view,duck,landing,takeoff,when,start,finish,period,update,impacts,cadence,paddle,surface,feedingTime,anchors}=vm.runInNewContext(src.replace('return {texture,update}','return {view,duck,landing,takeoff,when,start,finish,period,update,impacts,cadence,paddle,surface,feedingTime,anchors}')+';passagePainter(T,number)',sandbox)
  assert(finish+3.35<period)
  // Test the actual packed GPU uniforms. A wave centre must stay put
  // after the moving object leaves the contact point.
@@ -34,7 +34,7 @@ for(const number of [1,2]){
   if(number===2&&i===1)assert(swim.every(d=>d.facing>0))
   else assert(swim.some(d=>d.facing<-.9)&&swim.some(d=>d.facing>.9))
   assert(Math.max(...swim.map(d=>d.y))-Math.min(...swim.map(d=>d.y))>7)
-  update(period-.1)
+  update(.1)
   assert(impacts.every(x=>x===0))
   assert.equal(duck(landing(i),i).alt,0)
   assert.equal(duck(9,i).reach,0)
@@ -42,16 +42,7 @@ for(const number of [1,2]){
   assert(duck(takeoff(i)+1,i).alt<6&&duck(takeoff(i)+3,i).alt>40)
   assert(duck(0,i).x<0||duck(0,i).x>880)
   assert(duck(period,i).x<0||duck(period,i).x>880)
-  let clearance=Infinity
-  for(let t=start+.1;t<finish;t+=.02){
-   const v=view(t),d=duck(t,i)
-   const x=d.x-v.x,z=(d.y-v.y)/.31
-   const along=x*v.along+z*v.deep,across=z*v.along-x*v.deep
-   const separation=Math.hypot(Math.max(0,Math.abs(along)-v.s*(number===1?99:80)),
-    Math.max(0,Math.abs(across)-v.s*23),Math.max(d.alt-30*v.s,0))
-   clearance=Math.min(separation,clearance)
-  }
-  assert(clearance>25,`Bird ${i} clearance ${clearance}`)
+
  }
  // Compare the two birds across repeat visits. They must have quiet
  // stretches, different feeding times and a stable departure position.
@@ -82,11 +73,12 @@ for(const number of [1,2]){
   assert(closest>25,'birds overlap '+closest)
   assert(quiet>route.length*.27)
   assert(simultaneous<5)
-  if(lastRoute)assert(route.some((x,j)=>Math.abs(x-lastRoute[j])>2))
+  if(lastRoute&&lastRoute.length===route.length)assert(route.some((x,j)=>Math.abs(x-lastRoute[j])>2))
   lastRoute=route
   for(const i of [0,1]){
    const d=duck(takeoff(i),i)
-   assert(Math.hypot(d.x-launch[i].x,d.y-launch[i].y)<.001)
+   const expectedX=visit%2?(number===1?1062:546)-launch[i].x:launch[i].x
+   assert(Math.hypot(d.x-expectedX,d.y-launch[i].y)<.001)
    let prev=duck(landing(i),i),longest=0,rest=0
    for(let t=landing(i);t<takeoff(i);t+=.05){
     const cur=duck(t,i)
@@ -96,6 +88,49 @@ for(const number of [1,2]){
     prev=cur
    }
    assert(longest>(number===1?5:3))
+  }
+ }
+ update(9)
+ const prev=[null,null]
+ for(let v=0;v<6;v++){
+  update(v*period+8)
+  for(const i of [0,1]){
+   const land=landing(i),rise=takeoff(i)
+   const at=duck(land,i)
+   if(prev[i])assert.equal(at.dir,-prev[i].dir)
+   if(number===2&&v)assert(Math.abs(land+period-28-.95*i)<1e-6)
+   prev[i]=duck(rise,i)
+   let clearance=Infinity,near
+   for(let t=land-4.2;t<rise+7;t+=.025){
+    const local=(period+t)%period
+    if(local<start||local>=finish)continue
+    const a=view(local),d=duck(t,i)
+    const x=d.x-a.x,z=(d.y-a.y)/.31
+    const along=x*a.along+z*a.deep,across=z*a.along-x*a.deep
+    const dist=Math.hypot(Math.max(0,Math.abs(along)-a.s*(number===1?99:80)),Math.max(0,Math.abs(across)-a.s*23),Math.max(d.alt-30*a.s,0))
+    if(dist<clearance){clearance=dist;near=t}
+   }
+   assert(clearance>25, `River ${number} visit ${v} bird ${i} too near hull at ${near}`)
+   const exit=duck(rise+6.9,i),entry=duck(land-4.2,i)
+   assert(at.dir>0 ? entry.x<0&&exit.x>880 : entry.x>880&&exit.x<0)
+   update(v*period+land+.05)
+   const j=i===0?6:3
+   assert(Math.abs(anchors[j]-duck(land+.05,i).x)<.001)
+   assert(impacts.some((x,k)=>k%4===0&&Math.abs(x-at.x)<.01&&Math.abs(impacts[k+2]-.05)<.001))
+  }
+ }
+ update(9)
+ if(number===2){
+  for(const boundary of [period,2*period]){
+   update(boundary-.001)
+   const before=anchors.slice(3)
+   update(boundary+.001)
+   assert(before.every((x,i)=>Math.abs(x-anchors[3+i])<.1))
+   assert(anchors[4]>500&&anchors[7]>500)
+  }
+  for(const time of [23.599,23.601,period+23.599,period+23.601]){
+   update(time)
+   for(const j of [3,6])assert(anchors[j]<-30||anchors[j]>910)
   }
  }
  update(9)

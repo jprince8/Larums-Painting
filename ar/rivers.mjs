@@ -49,8 +49,10 @@ function passagePainter(T,number){
   }
   return sampleRoute(6+step*(lo+sat((t-travel[lo])/(travel[hi]-travel[lo]))))
  }
- const landing=i=>5.25+.95*i
- const takeoff=i=>when(second?13.05+.42*i:17.72-.57*i)-1.35
+ // The first pair lands after the opening. Later pairs return while the
+ // same skiff is still receding, and wait through the boat clock wrap.
+ const landing=i=>(second&&cycle>0?28-period:5.25)+.95*i
+ const takeoff=i=>when(second?13.05+.42*i:17.72-.57*i)-1.35-(!second&&cycle%2?2.3:0)
  function view(t){
   const [x,y,s]=station(t),a=station(t-.06),b=station(t+.06)
   const dy=(b[1]-a[1])/.31,dx=b[0]-a[0],len=Math.hypot(dx,dy)||1
@@ -200,9 +202,9 @@ function passagePainter(T,number){
  ]
  // Distant birds cross in short loose groups. As in the woodland flock,
  // wrist motion lags the shoulder and the beating yields to a banked glide.
- function flock(t){
+ function flock(t,pass){
   const visit=t<(second?34:35)?0:1
-  const elapsed=t-(visit?(second?54:48):(second?5.3:6.2))-1.25*sin(cycle*2.3)
+  const elapsed=t-(visit?(second?54:48):(second?5.3:6.2))-1.25*sin(pass*2.3)
   if(elapsed<0||elapsed>13)return
   const direction=(second?-1:1)*(visit?-1:1)
   const count=visit?2:second?3:4
@@ -238,7 +240,24 @@ function passagePainter(T,number){
   if(second)return index===1?9.15+.28*sin(cycle):Infinity
   return index===0?10.7+.32*sin(cycle):Infinity
  }
+ // A longer swim for returning mallards. Use the full reach below
+ // the bridge, with separate rests and changes of heading for each bird.
+ const returning=[
+  {path:[[0,0,0],[1.3,32,4],[5,53,8],[9,56,9],[16,23,5],[20,20,2],
+   [27,61,12],[31,64,11],[38,75,3],[43,72,1],[49,37,7],[56,33,11],
+   [62,61,9],[66,67,5],[70,75,3],[72,89,0]],
+   turns:[[9,18.6],[40,54]],actions:[[6,1.3,-.7],[15,1.24,.86],[27,2,-.54],[36,1.6,1],[47,1,-.64],[58,1.27,.74],[68,1.6,-.73]]},
+  {path:[[0,0,0],[1.4,31,-3],[4,40,-6],[10,48,-7],[16,75,-4],[23,78,-8],
+   [32,41,-6],[35,42,-5],[44,74,-8],[50,76,-6],[56,60,-3],[59,57,-5],
+   [65,73,-7],[69,74,-4],[71.67,89,0]],
+   turns:[[21,33],[49,58.7]],actions:[[3,1.4,.62],[10,1.86,-.63],[19,1.4,1],[34,1.33,-.51],[43,1,.8],[54,1.55,-.78]]}
+ ]
  let cycle=0
+ function birdClock(time){
+  // Change visits only while both pairs are outside the painting.
+  const pass=Math.floor(time/period)
+  return pass+(second&&time-pass*period>=23.6?1:0)
+ }
  // Shape-preserving Hermite tangents ease to a stop at changes of direction.
  function drift(track,age,key){
   let i=0
@@ -255,17 +274,19 @@ function passagePainter(T,number){
  }
  const stepTime=.235, steps=7, runTime=steps*stepTime
  function duck(t,index){
-  const dir=second?1:-1
+  const reverse=cycle%2===1
+  const dir=(second?1:-1)*(reverse?-1:1)
   const land=landing(index),rise=takeoff(index)
   const a=(t-land)*.77,b=t-rise
   const approach=max(0,-a),run=min(runTime,max(0,b)),flight=max(0,b-runTime)
   const s=(index?.94:1.085)*(second?.97:1)
-  const {path:track,turns,actions}=swims[index]
+  const extended=second&&cycle>0
+  const {path:track,turns,actions}=(extended?returning:swims)[index]
   const wait=sat((t-land)/(rise-land)),span=track.at(-1)[0]
   const phase=cycle*2.399+index*2.1+number
   const envelope=sin(PI*wait)**2
   const clock=span*wait+envelope*(second?.36:1.6)*sin(phase+wait*4)
-  const rest=second?(index?2.62:4.6):(index?11.75:25.4)
+  const rest=extended?(index?46:30):second?(index?2.62:4.6):(index?11.75:25.4)
   const length=second?1.32:2.16
   // Lie still briefly, easing into and out of the drift.
   const age=clock-(clock-rest)*ease((length*.94-abs(clock-rest))/(length*.53))
@@ -291,7 +312,8 @@ function passagePainter(T,number){
   const ripple=.32*sin(1.27*t+phase)+.19*sin(2.28*t+index*3)
   const kick=run/stepTime
   const chase=9*run+18*run*run+(9+36*runTime)*flight+14*flight*flight
-  const x=(second?238:604)+dir*(swim-index*51-approach**2*57+chase)
+  const shore=second?(reverse?308:238):(reverse?458:604)
+  const x=shore+dir*(swim-index*51-approach**2*57+chase)
   const y=(second?557:589)-index*21+curve+ripple*envelope-3*run
   const alt=approach*25+approach**2*24+run*2.6+1.65*sin(PI*kick)**2+flight*17+flight**2*11
   const reach=1-ease((a+.12)/.56)+ease((b+.29)/.45)
@@ -491,15 +513,16 @@ function passagePainter(T,number){
  texture.userData={anchors,impacts}
  let active=false
  function update(time,eyeX=0,eyeY=0){
-  cycle=Math.floor(time/period)
-  const t=time%period
-  const live=t>.4&&t<finish+3.35
+  const pass=Math.floor(time/period),t=time%period
+  cycle=birdClock(time)
+  const birdTime=time-cycle*period
+  const live=(second&&cycle>0)||(t>.4&&t<finish+3.35)
   if(!live&&!active)return
   impacts.fill(0);count=0
   active=live
   ctx.clearRect(0,0,880,920)
   if(live){
-   const ducks=[duck(t,1),duck(t,0)]
+   const ducks=[duck(birdTime,1),duck(birdTime,0)]
    const craft=view(t)
    anchors.set([craft.x,craft.y,craft.s])
    ducks.forEach((d,i)=>anchors.set([d.x,d.y-d.alt,d.s],3+3*i))
@@ -508,17 +531,17 @@ function passagePainter(T,number){
     for(const d of ducks)if(d.alt<100){ctx.globalAlpha=.52*(1-d.alt/100);mallard(d,true)}
     ctx.globalAlpha=1;trail(t)
     rowing(t)
-    for(const d of ducks)disturbance(t,d)
+    for(const d of ducks)disturbance(birdTime,d)
    })
    band(0,0,()=>{
     // Project before clipping so a leaning viewer still sees the flock
     // enter and leave at the actual edges of the frame.
     ctx.save()
     ctx.translate(.014*eyeX,.014*eyeY)
-    flock(t)
+    flock(t,pass)
     ctx.restore()
     boat(t,false)
-    for(const d of ducks)footSpray(t,d)
+    for(const d of ducks)footSpray(birdTime,d)
     for(const d of ducks)mallard(d,false)
    })
   }
