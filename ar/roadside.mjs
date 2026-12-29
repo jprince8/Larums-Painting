@@ -11,18 +11,20 @@ export function encounter(seconds){
  if(phase>=71&&phase<90)return [2,phase-71]
  return [-1,0]
 }
+// Seconds from walker entry to full lift, as the horse catches up.
+// Keep both people on one clock regardless of camera position.
+export const waveCrest=6.18
 // Shoulder yaw is separate from the pelvis. The raised arm travels in a
 // vertical plane through the shoulder, its normal following the chest.
 // Positive flexion always brings the wrist towards the front of the body.
 export function walkerPose(t,look=0){
  const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
- // Finish the lift before the muzzle can overlap the palm in the left view.
- const greeting=t+.48
+ const greeting=t-waveCrest
  const hold=(a,b,c,d)=>smooth((greeting-a)/(b-a))*smooth((d-greeting)/(d-c))
- const gaze=.5*hold(2.59,3.67,5.5,6.62)
- const chest=hold(2.74,3.89,5.31,6.47)
- const raise=hold(3.4,4.28,4.63,5.64)
- const bend=hold(3.34,4.2,4.71,5.55)
+ const gaze=.5*hold(-1.69,-.61,1.22,2.34)
+ const chest=hold(-1.54,-.39,1.03,2.19)
+ const raise=hold(-.88,0,.35,1.36)
+ const bend=hold(-.94,-.08,.43,1.27)
  const sway=Math.cos(t*2*Math.PI/1.28-.27)
  const yaw=.34+.21*look+1.32*chest
  const axis=yaw+1.04*raise

@@ -1,4 +1,4 @@
-import {roadside,encounter} from './roadside.mjs?v=depth2'
+import {roadside,encounter,waveCrest} from './roadside.mjs?v=wave1'
 // All coordinates in the 1440 by 720 study, y down.
 const fragmentShader=`
 uniform sampler2D paint,sky,masks,atlas,passInk,verge;
@@ -657,8 +657,8 @@ function pose(seconds){
  const pitch=.008*sin(17*a)+.005*cos(31*a)
  // Acknowledge the walker with the near hand. The other grip stays low.
  const [kind,age]=encounter(seconds)
- const reply=kind===1?pulse(age,4.14,.53,.32,.69):0
- const quiet=kind===1?pulse(age,2.33,.5,3.03,.53):0
+ const reply=kind===1?pulse(age,waveCrest+.34,.53,.32,.69):0
+ const quiet=kind===1?pulse(age,waveCrest-1.47,.5,3.03,.53):0
  const pull=tug(t)*(1-quiet)+cue(seconds)
  const lean=.044*sin(w-.88)+.023*sin(5*a)+.027*sin(23*a-1)-.063*(1-quiet)*tug(t+.08)-.105*cue(seconds+.08)+.055*response(seconds)
  const rise=-.7*bounce+1.7*sin(23*a-.91)+1.1*sin(w*2-.45)
