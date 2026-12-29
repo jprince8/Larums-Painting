@@ -22,13 +22,13 @@ export function roadside(T,sheet){
   piece([[0,0],[815,0],[815,291],[678,358],[669,999],[0,999]])
  }
  function walker(t){
-  const cycle=t/1.54,phase=tau*cycle,scale=.49
-  const hip=734+5*Math.cos(2*phase-.8),s=Math.cos(phase-.27)
+  const cycle=t/1.28,phase=tau*cycle,scale=.312
+  const hip=740+5*Math.cos(2*phase-.8),s=Math.cos(phase-.27)
   g.scale(scale,scale);g.translate(-890,-959)
   function leg(near){
    const u=(cycle+(near?0:.5))%1
    const f=Math.max(0,(u-.61)/.39),lift=Math.sin(Math.PI*f)
-   const x=903+60*1.54/scale*(.305-u+f*f*(3-2*f))
+   const x=903+60*1.28/scale*(.305-u+f*f*(3-2*f))
    const y=918-36*lift
    const dx=x-903,dy=y-hip
    // Two 100-unit bones with a forward bending knee.

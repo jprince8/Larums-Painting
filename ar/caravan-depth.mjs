@@ -205,14 +205,14 @@ vec3 passing(vec3 under,vec2 p){
  if(age>32.)return under;
  float kind=mod(floor((time-30.)/120.),3.);
  float speed=kind==1.?roadSpeed-60.:roadSpeed;
- float start=kind==0.?1710.:kind==1.?1590.:1708.;
- float base=kind==1.?568.:550.;
+ float start=kind==0.?1710.:kind==1.?1550.:1708.;
+ float base=kind==1.?554.:550.;
  vec2 local=p-vec2(start-speed*age,base);
  if(kind==2.)local.x+=105.*max(0.,age-3.23);
  if(kind==0.)local*=vec2(.96,.92);
  if(abs(local.x)>398.||local.y< -702.||local.y>16.)return under;
  vec4 dab=texture2D(passInk,(local+vec2(400.,703.))/vec2(800.,720.));
- float span=kind==1.?55.:kind==0.?181.:215.;
+ float span=kind==1.?36.:kind==0.?181.:215.;
  float shadow=spot(local,vec2(0.,2.),vec2(span,9.));
  if(kind==2.)shadow*=1.-smoothstep(2.78,3.7,age);
  under*=1.-.56*shadow;
