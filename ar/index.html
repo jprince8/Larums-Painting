@@ -33,6 +33,7 @@ function status(message){
  $('header span').textContent=message||''
 }
 function pause(scene){
+ scene.playing=false
  scene.film.pause()
  scene.visit?.pause()
  scene.spray?.clear()
@@ -66,9 +67,10 @@ function fail(message){
 function resume(scene){
  if(active?.scene!==scene||!scene.track||document.hidden||closed)return
  const {film,visit}=scene
+ scene.playing=true
  visit?.resume()
  film.play().then(()=>{
-  if(active?.scene!==scene)return
+  if(active?.scene!==scene||!scene.playing)return
   scene.needsSound=film.muted||visit?.soundBlocked()
   status(scene.needsSound?'Tap anywhere for sound':null)
  }).catch(e=>{
@@ -109,13 +111,21 @@ try{
   const texture=new T.VideoTexture(film)
   texture.colorSpace=T.SRGBColorSpace
   const scene={film,texture,opacity:0}
+  // A mobile audio interruption can pause the film without a tracking
+  // loss. Retry once per interruption, never on Back or a deliberate pause.
+  film.addEventListener('pause',()=>{
+   if(!scene.playing||!film.paused||film.error||scene.retrying)return
+   scene.retrying=true
+   resume(scene)
+  })
+  film.addEventListener('playing',()=>{scene.retrying=false})
   scenes.set(evening,scene)
   scene.ready=Promise.all([makeRelief(evening,texture),
-   evening?import('./spill.mjs'):import('./encounter.mjs?v=canopy2')
+   evening?import('./spill.mjs'):import('./encounter.mjs?v=mix3')
   ]).then(([relief,effect])=>{
    if(closed)return
    if(evening)scene.spray=effect.arSpray()
-   else scene.visit=effect.encounter(ar,relief.eye)
+   else scene.visit=effect.encounter(ar,relief.eye,film)
    scene.track=trackPainting(T,ar,relief)
   })
   return scene
