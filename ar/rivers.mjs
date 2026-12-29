@@ -51,8 +51,8 @@ function passagePainter(T,number){
  }
  // Allow the stern to clear each landing area. On River 1 the
  // westbound approach clears the hull earlier than the eastbound one.
- const returnAt=visit=>second?28:visit%2?57.7:53.8
- const landing=i=>(cycle?returnAt(cycle)-period:5.25)+.95*i
+ const returnAt=visit=>second?32:visit%2?61.7:57.8
+ const landing=i=>(cycle?returnAt(cycle)-period:9.25)+.95*i
  const takeoff=i=>when(second?13.05+.42*i:17.72-.57*i)-1.35-(!second&&cycle%2?2.3:0)
  function view(t){
   const [x,y,s]=station(t),a=station(t-.06),b=station(t+.06)
@@ -210,10 +210,12 @@ function passagePainter(T,number){
  // Each track records seconds after landing, distance along the river and
  // cross-current drift. Both ends stay fixed for the landing and launch.
  const swims=second?[
-  {path:[[0,0,0],[1,25,2],[2.9,54,8],[3.9,57,11],[6.4,38,14],[7.6,37,10],[9.6,76,3],[10.75,89,0]],
-   turns:[[3.85,7.16]],actions:[[1.8,.86,-.67],[5.6,.93,1],[7.9,1.24,-1]]},
-  {path:[[0,0,0],[1,27,-3],[2.7,39,-7],[4.7,42,-8],[6.8,64,-6],[8.9,74,1],[10.42,89,0]],
-   turns:[],actions:[[2.18,1.38,1],[4.02,.52,.32],[6.75,1.42,-.8]]}
+  // The first skiff arrives soon after touchdown. Keep the glide at
+  // landing speed, then make a shorter turn before the boat approaches.
+  {path:[[0,0,0],[1,29,3],[2.1,52,7],[2.6,54,9],[3.85,47,11],[4.4,47,10],[5.9,77,4],[6.75,89,0]],
+   turns:[[2.56,4.17]],actions:[[1.12,.85,-.67],[5.12,1.06,-1]]},
+  {path:[[0,0,0],[1,28,-4],[2.55,43,-9],[4.4,47,-8],[5.65,77,-2],[6.42,89,0]],
+   turns:[],actions:[[4.9,1.16,-.8]]}
  ]:[
   {path:[[0,0,0],[1.2,31,3],[4.8,65,7],[7.5,68,9],[11.4,42,18],[15,38,16],
     [19,42,13],[24,94,4],[27.4,99,3],[32,104,9],[35,101,5],[37.67,113,0]],
@@ -261,6 +263,7 @@ function passagePainter(T,number){
  // A brief tail-up dabble in the shallows. Skip some visits altogether.
  function feedingTime(index){
   if(cycle%4===3)return Infinity
+  if(cycle===0)return index===(second?1:0)?landing(index)+(second?2.95:5.45):Infinity
   if(second)return index===1?9.15+.28*sin(cycle):Infinity
   return index===0?10.7+.32*sin(cycle):Infinity
  }
@@ -309,9 +312,9 @@ function passagePainter(T,number){
   const wait=sat((t-land)/(rise-land)),span=track.at(-1)[0]
   const phase=cycle*2.399+index*2.1+number
   const envelope=sin(PI*wait)**2
-  const clock=span*wait+envelope*(second?.36:1.6)*sin(phase+wait*4)
-  const rest=extended?(index?46:30):second?(index?2.62:4.6):(index?11.75:25.4)
-  const length=second?1.32:2.16
+  const clock=span*wait+(rise-land-span)*wait*(1-wait)**3+envelope*(second?(extended?.36:.09):1.6)*sin(phase+wait*4)
+  const rest=extended?(index?46:30):second?(index?3.48:3.65):(index?11.75:25.4)
+  const length=second?(extended?1.32:.61):2.16
   // Lie still briefly, easing into and out of the drift.
   const age=clock-(clock-rest)*ease((length*.94-abs(clock-rest))/(length*.53))
   const feeding=t-feedingTime(index)

@@ -43,7 +43,7 @@ for(const number of [1,2]){
   update(.1)
   assert(impacts.every(x=>x===0))
   assert.equal(duck(landing(i),i).alt,0)
-  assert.equal(duck(9,i).reach,0)
+  assert.equal(duck(landing(i)+1,i).reach,0)
   assert(takeoff(i)>15&&takeoff(i)<(number===1?46:28))
   assert(duck(takeoff(i)+1,i).alt<6&&duck(takeoff(i)+3,i).alt>40)
   assert(duck(0,i).x<0||duck(0,i).x>880)
@@ -104,7 +104,10 @@ for(const number of [1,2]){
    const land=landing(i),rise=takeoff(i)
    const at=duck(land,i)
    if(prev[i])assert.equal(at.dir,-prev[i].dir)
-   if(v)assert(Math.abs(land+period-(number===2?28:v%2?57.7:53.8)-.95*i)<1e-6)
+   const previous=v?(number===2?28:v%2?57.7:53.8)-period:5.25
+   assert(Math.abs(land-previous-4-.95*i)<1e-6)
+   assert(duck(land-.05,i).alt>0&&at.alt===0)
+   assert(feedingTime(i)>land+2)
    prev[i]=duck(rise,i)
    let clearance=Infinity,near
    for(let t=land-4.2;t<rise+7;t+=.025){
