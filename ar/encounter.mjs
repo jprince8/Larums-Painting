@@ -9,7 +9,7 @@ import {woodlandPose} from './woodland.mjs?v=two120'
 
 // One clock for the flypast, propeller, landing and robin. The river film
 // loops independently and may wrap while the visit is in progress.
-export function encounter(ar,eye,film){
+export function encounter(ar,eye,film,shared){
  const {renderer}=ar
  const opening=new T.Matrix4()
  const oils=new T.TextureLoader().load(new URL('./impasto.webp',import.meta.url).href)
@@ -21,13 +21,13 @@ export function encounter(ar,eye,film){
    // Keep the ambient track and engine in one mobile audio session.
    // Connect the film before play(), well before the first engine sample.
    if(!audio){
-    const context=new AudioContext()
+    const context=shared||new AudioContext()
     try{
      river=context.createMediaElementSource(film)
      river.connect(context.destination)
      audio=context
     }catch{
-     context.close().catch(()=>{})
+     if(!shared)context.close().catch(()=>{})
      return
     }
    }
@@ -111,5 +111,5 @@ export function encounter(ar,eye,film){
    renderer.autoClear=clear
   }
  }
- return {draw,resume,pause,soundBlocked:()=>audio?.state==='suspended',dispose(){pause();painted?.dispose();river?.disconnect();audio?.close().catch(()=>{})}}
+ return {draw,resume,pause,soundBlocked:()=>audio?.state==='suspended',dispose(){pause();painted?.dispose();river?.disconnect();if(!shared)audio?.close().catch(()=>{})}}
 }
