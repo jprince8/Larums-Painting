@@ -114,7 +114,8 @@ vec3 leg(vec3 under,vec2 p,bool fore,bool nearSide){
  vec2 hoof=unbend(local,ankle,foot,fetlock,heel);
  float k=dot(local-knee,normalize(normalize(knee-root)+normalize(ankle-knee)));
  float f=dot(local-ankle,normalize(normalize(ankle-knee)+normalize(foot-ankle)));
- vec2 q=mix(top,shin,smoothstep(-9.,9.,k));
+ float radius=fore?19.:9.;
+ vec2 q=mix(top,shin,smoothstep(-radius,radius,k));
  q=mix(q,hoof,smoothstep(-9.,9.,f));
  float mask=texture2D(masks,uv(q)).b;
  mask*=smoothstep(hip.y-16.,hip.y+14.,q.y);
@@ -782,8 +783,8 @@ export function stride(seconds,grade=.068){
   // Roll from heel to toe as the body travels over the support.
   // Keep the feathered foot in line with the loaded foreleg.
   const bearing=fore?Math.atan2(-6,93)-Math.asin((2+.77*step)/241):.15-.00325*step
-  const toe=bearing*(1-pick)+(fore?.47:.24)*roll*opening
-  const lift=(fore?39:27)*arch*opening
+  const toe=bearing*(1-pick)+(fore?.29:.24)*roll*opening
+  const lift=(fore?19:27)*arch*opening
   const foot=[sole[0],sole[1]-lift]
   // Recover the ankle from the rotating hoof rather than scaling the
   // feathering to reach the road.
@@ -801,7 +802,10 @@ export function stride(seconds,grade=.068){
   // during recovery and falls as the leading hoof takes the load.
   const carry=(fore?405:379)+grade*step+step*step*.0013
   const gap=carry-low
-  const hy=low+.5*(gap+Math.hypot(gap,1.2))*(fore?arch*opening:1)
+  const slack=.5*(gap+Math.hypot(gap,1.2))
+  // Share the swing between the shoulder and knee. Limit shortening
+  // smoothly so the short lower segment never folds to a sharp angle.
+  const hy=low+(fore?10*Math.tanh(slack*arch*opening/10):slack)
   const dy=ankle[1]-hy,len=Math.hypot(dx,dy)
   const along=(a*a-b*b+len*len)/(2*len)
   const across=(fore?1:-1)*Math.sqrt(Math.max(0,a*a-along*along))

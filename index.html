@@ -39,7 +39,7 @@ img{width:100%;height:auto;display:block;box-shadow:0 1px 1px #000,0 7px 13px #0
 <path d="M1 22h49l17-12 6 4L85 3l13 13 6-4 13 10h48M58 22l12-6 3 1 12-14-3 10 5-3 9 10 6-4 7 6M68 22l7-2 4-4M59 26h48m-34 4h20"/>
 </svg>
 <h1>Larums Paintings</h1>
-<a class="camera" href="./ar/?v=gait2" aria-label="Open camera for augmented reality">
+<a class="camera" href="./ar/?v=gait3" aria-label="Open camera for augmented reality">
 <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="5"/></svg>
 Open camera</a>
 </header>
@@ -48,7 +48,7 @@ Open camera</a>
 <a class="work" href="evening.html?v=two120"><img src="gallery/evening.jpg" width="3220" height="2220" alt=""><span class="caption">Evening Passage</span></a>
 <a class="work" href="river1.html?v=current1"><img src="gallery/river1.jpg?v=frame1" width="2080" height="1640" alt=""><span class="caption">River 1</span></a>
 <a class="work" href="river2.html?v=current1"><img src="gallery/river2.jpg?v=frame1" width="2080" height="1640" alt=""><span class="caption">River 2</span></a>
-<a class="work" href="caravan.html?v=gait2"><img src="gallery/caravan.jpg?v=wood1" width="2400" height="1360" alt=""><span class="caption">Gypsy Caravan</span></a>
+<a class="work" href="caravan.html?v=gait3"><img src="gallery/caravan.jpg?v=wood1" width="2400" height="1360" alt=""><span class="caption">Gypsy Caravan</span></a>
 </nav>
 </main><script>
 document.querySelector('.camera').addEventListener('click',event=>{
@@ -61,6 +61,6 @@ document.querySelector('.camera').addEventListener('click',event=>{
  addEventListener('popstate',()=>location.reload(),{once:true})
  document.querySelector('style').remove()
  document.body.textContent='Opening camera…'
- import(new URL('viewer.mjs?v=gait2',url).href).catch(()=>location.reload())
+ import(new URL('viewer.mjs?v=gait3',url).href).catch(()=>location.reload())
 })
 </script></body></html>
