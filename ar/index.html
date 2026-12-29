@@ -6,6 +6,9 @@
 body{margin:0;background:#101b19;color:#fff8e4;font:16px/1.45 system-ui;text-align:center}
 #view,main,header{position:fixed;inset:0;overflow:hidden}
 #view{isolation:isolate}
+#view>video{z-index:0!important}
+#view>canvas{z-index:1;visibility:hidden}
+#view.show-art>canvas{visibility:visible}
 main{display:grid;align-content:center;justify-items:center;padding:20px;background:#101b19}
 main[hidden],header[hidden]{display:none}
 main a{color:inherit;padding:12px}
@@ -38,6 +41,7 @@ function release(){
  if(!active)return
  const {scene}=active
  active=null
+ ar.container.classList.remove('show-art')
  scene.track?.(null)
  scene.opacity=0
  pause(scene)
@@ -92,6 +96,7 @@ try{
   import('three'),import('./mindar-image-three.prod.js'),import('./parallax.mjs?v=canopy2')
  ])
  ar=new MindARThree({container:$('#view'),imageTargetSrc:'./gallery.mind',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
+ ar.renderer.setClearColor(0,0)
  ar.renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,1440/Math.max(innerWidth,innerHeight)))
  // Fetch the matching artwork on first sight. Retain its paused position
  // when changing paintings or briefly losing a detail.
@@ -143,19 +148,23 @@ try{
  else if(!active)status('Point at either painting')
  if(!closed)ar.renderer.setAnimationLoop(()=>{
   const scene=active?.scene
-  if(!scene?.track||document.hidden){ar.renderer.clear();return}
-  const {film,texture,visit,spray}=scene
-  if(film.readyState>=2){
-   scene.opacity=Math.min(1,scene.opacity+.05)
-   // Some mobile decoders stop delivering video frame callbacks under
-   // load. Refresh from the playback clock if the texture falls behind.
-   const frame=Math.floor(film.currentTime*30)
-   if(frame!==scene.frame){scene.frame=frame;texture.needsUpdate=true}
+  // Leave the live camera unobstructed while scanning. A cleared
+  // full-screen WebGL surface can composite as black on mobile.
+  if(!scene?.track||document.hidden||scene.film.readyState<2){
+   ar.container.classList.toggle('show-art',false)
+   return
   }
+  const {film,texture,visit,spray}=scene
+  scene.opacity=Math.min(1,scene.opacity+.05)
+  // Some mobile decoders stop delivering video frame callbacks under
+  // load. Refresh from the playback clock if the texture falls behind.
+  const frame=Math.floor(film.currentTime*30)
+  if(frame!==scene.frame){scene.frame=frame;texture.needsUpdate=true}
   const now=performance.now()
   const overlay=scene.track(active.plane,now,scene.opacity)
   if(visit)visit.draw(now,overlay)
   else ar.renderer.render(ar.scene,ar.camera)
+  ar.container.classList.toggle('show-art',!!overlay?.visible)
   if(spray)spray.update(breachAge(film.currentTime),overlay?.visible&&((u,v)=>{
    const point=new T.Vector3(u-.5,.5-v,0).applyMatrix4(overlay.matrix).project(ar.camera)
    return [(1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2]
