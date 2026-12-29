@@ -121,7 +121,7 @@ try{
   film.addEventListener('playing',()=>{scene.retrying=false})
   scenes.set(evening,scene)
   scene.ready=Promise.all([makeRelief(evening,texture),
-   evening?import('./spill.mjs'):import('./encounter.mjs?v=rim4')
+   evening?import('./spill.mjs'):import('./encounter.mjs?v=perch5')
   ]).then(([relief,effect])=>{
    if(closed)return
    if(evening)scene.spray=effect.arSpray()
