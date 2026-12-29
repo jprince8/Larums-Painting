@@ -2,14 +2,41 @@
 // Rigid bones share a pivot at each joint. The heel moves at road speed
 // for the whole stance phase, including the short double support.
 // At road speed the oak clears in ~17.5 s, the walker in ~27 s
-// and the last rook in ~10 s. Allow for the next entrance off screen.
+// and the last rook in ~18 s. Allow for the next entrance off screen.
 export function encounter(seconds){
  if(seconds<30)return [-1,0]
- const phase=(seconds-30)%94
+ const phase=(seconds-30)%100
  if(phase<18)return [0,phase]
  if(phase>=31&&phase<60)return [1,phase-31]
- if(phase>=71&&phase<82)return [2,phase-71]
+ if(phase>=71&&phase<90)return [2,phase-71]
  return [-1,0]
+}
+// Shoulder yaw is separate from the pelvis. The raised arm travels in a
+// vertical plane through the shoulder, its normal following the chest.
+// Positive flexion always brings the wrist towards the front of the body.
+export function walkerPose(t,look=0){
+ const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
+ // Finish the lift before the muzzle can overlap the palm in the left view.
+ const greeting=t+.48
+ const hold=(a,b,c,d)=>smooth((greeting-a)/(b-a))*smooth((d-greeting)/(d-c))
+ const gaze=hold(2.59,3.67,5.5,6.62)
+ const chest=hold(2.74,3.89,5.31,6.47)
+ const raise=hold(3.4,4.28,4.63,5.64)
+ const bend=hold(3.34,4.2,4.71,5.55)
+ const sway=Math.cos(t*2*Math.PI/1.28-.27)
+ const yaw=.34+.21*look+1.32*chest
+ const axis=yaw+1.04*raise
+ const angle=(-.35-.27*sway)*(1-raise)+1.77*raise
+ const flex=.73+.38*bend
+ const shoulder=[916-85*Math.sin(yaw),371-12*raise,85*Math.cos(yaw)]
+ function link([x,y,z],l,a){
+  const reach=l*Math.sin(a)
+  return [x+reach*Math.cos(axis),y+l*Math.cos(a),z+reach*Math.sin(axis)]
+ }
+ const elbow=link(shoulder,153,angle)
+ const wrist=link(elbow,113,angle+flex)
+ const tip=link(wrist,53,angle+flex+.14*raise)
+ return {shoulder,elbow,wrist,tip,gaze,chest,raise,flex}
 }
 export function roadside(T,sheet){
  const canvas=document.createElement('canvas')
@@ -42,10 +69,7 @@ export function roadside(T,sheet){
   // A shallow three-quarter view down the road. The near shoulder
   // and heel project left as the eye moves towards the horse's nose.
   const turn=1+.58*look
-  // Look back first. Keep the legs on their original track throughout.
-  const glance=gesture(t,4.47,.65,1.42,.82)
-  const shoulders=gesture(t,4.67,.71,1.04,.86)
-  const liftHand=gesture(t,5.00,.56,.43,.71)
+  const {shoulder,elbow,wrist,tip,gaze,chest,raise}=walkerPose(t,look)
   const cycle=t/1.28,phase=tau*cycle,scale=.312
   const hip=740+5*Math.cos(2*phase-.8),s=Math.cos(phase-.27)
   g.scale(scale,scale);g.translate(-890,-959)
@@ -84,46 +108,91 @@ export function roadside(T,sheet){
   }
   leg(false);leg(true)
   g.translate(0,hip-734)
-  pivot(915,712,.018*s-.044*shoulders,()=>{
+  pivot(915,712,.018*s-.065*chest,()=>{
    // The dark coat continues behind the lifted sleeve.
    g.fillStyle='#161317';g.beginPath();g.ellipse(897,565,83,194,.13,0,tau);g.fill()
    const sleeve=[[845,371],[905,331],[961,354],[902,506],[950,672],[880,685],[833,599],[819,509]]
    g.save()
-   g.translate(903,0);g.scale(1+.105*turn+.085*shoulders,1);g.translate(-903,0)
+   g.translate(903,0);g.scale(1+.105*turn+.105*chest,1);g.translate(-903,0)
    clip([[675,305],[1065,302],[1015,486],[1066,677],[1010,679],[1026,776],[929,797],[871,754],[677,799]],()=>{
     g.save();g.beginPath();g.rect(0,0,1536,1024)
     for(const [x,y] of sleeve)g.lineTo(x,y)
     g.closePath();g.clip('evenodd');g.drawImage(sheet,0,0);g.restore()
    })
    g.restore()
-   // Let the brim and collar turn above the shoulders.
-   g.save()
-   g.translate(935-12*turn-47*glance,330+4*turn+7*glance)
-   g.rotate(.045*s-.088*turn-.135*glance);g.scale(1-.06*turn-.13*glance,1);g.translate(-935,-330)
-   piece([[843,166],[1070,166],[1060,302],[1000,369],[871,310]])
+   // The coat opening travels around the chest as the head leads
+   // the turn. Keep the scarf trailing in the direction of travel.
+   if(chest>0){
+    g.save();g.globalAlpha=chest
+    g.translate(983-129*chest,0)
+    g.transform(1,0,.095,1,0,0)
+    g.drawImage(sheet,959,356,33,335,-55,357,33,335)
+    g.restore()
+   }
+   // Project the shadow under the brim and the lit edge of the nose
+   // separately, so the profile turns through frontal without flipping.
+   const headX=953-11*turn-76*gaze
+   g.save();g.translate(headX,297-12*gaze)
+   g.rotate(.034*s-.074*turn-.155*gaze)
+   g.fillStyle='#171317';g.beginPath();g.ellipse(0,1,53,54,0,0,tau);g.fill()
+   if(gaze>0){
+    g.save();g.globalAlpha=gaze
+    g.translate(36-87*gaze,-3)
+    g.fillStyle='#1a1416';g.beginPath();g.moveTo(16,-25);g.lineTo(-3,-18)
+    g.lineTo(-19,5);g.lineTo(-10,7);g.lineTo(-6,29);g.lineTo(19,31);g.fill()
+    clip([[-2,-17],[-19,4],[-8,5],[-2,0],[6,1],[13,-16]],()=>{
+     g.drawImage(sheet,841,463,39,38,-19,-29,48,64)
+    })
+    g.restore()
+   }
+   g.translate(-959,-288)
+   piece([[843,166],[1070,166],[1060,289],[974,281],[875,271],[844,274]])
    g.restore()
-   g.translate(-28*turn-24*shoulders,3*turn)
-   // Raise the forearm once, with a quiet shoulder and no wrist wave.
-   const swing=(.31-.038*turn)*s
-   pivot(917,370,swing*(1-liftHand)+.22*liftHand,()=>{
-    piece([[845,371],[905,331],[961,354],[902,510],[882,544],[848,547],[824,531],[819,509]])
-    pivot(862,515,2.55*liftHand,()=>piece([[820,494],[904,490],[902,506],[950,672],[880,685],[833,599],[819,509]]))
-   })
+
+   // Place each painted sleeve along a projected bone. The shoulder and
+   // elbow are shared endpoints, with a rounded overlap beneath the cuff.
+   function bone(a,b,from,to,shape,width=1){
+    const dx=b[0]-a[0],dy=b[1]-a[1],sx=to[0]-from[0],sy=to[1]-from[1]
+    g.save();g.translate(a[0],a[1]);g.rotate(-Math.atan2(dx,dy))
+    g.scale(width,Math.hypot(dx,dy)/Math.hypot(sx,sy))
+    g.rotate(Math.atan2(sx,sy));g.translate(-from[0],-from[1])
+    piece(shape);g.restore()
+   }
+   g.lineCap='round';g.strokeStyle='#19151a';g.lineWidth=63
+   g.beginPath();g.moveTo(...shoulder.slice(0,2));g.lineTo(...elbow.slice(0,2));g.lineTo(...wrist.slice(0,2));g.stroke()
+   bone(shoulder,elbow,[911,371],[857,511],[[839,380],[872,342],[907,329],[959,351],[913,485],[896,524],[860,543],[826,523],[823,493]])
+   bone(elbow,wrist,[857,511],[894,605],[[823,500],[899,485],[925,555],[931,599],[854,628],[839,581],[827,546]],.94)
+   // Relax the curled fingers into a small open palm.
+   bone(wrist,tip,[894,605],[913,663],[[858,616],[927,586],[945,643],[925,678],[892,673],[871,641]],.91)
+   if(raise>0){
+    g.save();g.globalAlpha=raise;g.translate(tip[0],tip[1])
+    g.rotate(-Math.atan2(tip[0]-wrist[0],tip[1]-wrist[1]))
+    clip([[-18,-11],[-16,23],[-11,23],[-10,31],[-5,32],[-2,35],[4,35],[7,32],[13,33],[17,25],[18,7],[27,14],[30,11],[25,-4],[15,-15]],()=>{
+     g.drawImage(sheet,879,634,47,27,-20,-11,40,48)
+    });g.restore()
+   }
   })
  }
  function rook(age,i){
   const t=age-[2.78,3.19,3.74][i],u=Math.max(0,t)
-  const size=.405-.024*i
+  // Perspective shortens both the wing span and forward travel.
+  const away=1-Math.exp(-.138*u*u/(1+u))
+  const size=(.405-.024*i)/(1+1.94*away)
   const crouch=gesture(t,-.31,.19,.025,.12)
   const open=smooth((t+.095)/.21)
   // Push off with the legs, accelerating into forward flight over
   // the first two strokes. The canvas follows the centre of the flock.
   const run=u-.32*(1-Math.exp(-u/.32))
-  const x=(i-1)*140+105*(Math.max(0,age-3.23)-run)
-  const rise=(429-57*i)*(1-Math.exp(-(.72+.055*i)*u))
+  const x=(i-1)*140*(1-.43*away)+34*(Math.max(0,age-3.23)-run)
+  // Climb clear of the horse before banking high over the roof.
+  const high=smooth((u-3.05)/4.25)
+  const arc=[441,389,364][i]*(1-Math.exp(-(.93+.065*i)*u))
+  const rise=arc*(1-high)+[505,489,506][i]*high+open*5*Math.sin(1.74*u+i)
   const phase=tau*((2.68-.13*i)*u+.42*(1-Math.exp(-2.8*u))+.044*Math.sin(4*u+i)*open)
-  const glide=gesture(u,1.66+.29*i,.35,.36+.13*i,.36)+gesture(u,4.5-.32*i,.32,.42,.36)
-  const y=-90*size-rise+(1-glide)*open*4.3*Math.cos(phase-.35)
+  // Rooks keep beating their wings. Ease the amplitude after the
+  // hard launch strokes and stagger effort across the flock.
+  const effort=1-.19*away+.075*away*Math.sin(3*u+i)
+  const y=-90*size-rise+open*size*11*Math.cos(phase-.35)
   g.save();g.translate(x,y);g.scale(size,size)
   if(open<1){
    g.save();g.globalAlpha=1-open
@@ -137,16 +206,16 @@ export function roadside(T,sheet){
   }
   if(open>0){
    g.globalAlpha=open
-   g.rotate(.29*Math.exp(-u*1.9)-.18+.035*Math.sin(phase)*(1-glide))
+   g.rotate(.29*Math.exp(-u*1.9)-.18+.035*Math.sin(phase)*effort)
    g.translate(-14,-20)
    // Sweep the wings back and fold on the recovery. The far wing
    // remains behind the head. The feather tips trail the shoulder.
    function wing(far){
     const a=phase+(far?.075:0)
     const recovery=Math.max(0,-Math.sin(a))
-    const reach=1-.28*recovery*(1-glide)
-    const h=(1-glide)*Math.cos(a+.13*Math.sin(a))+.19*glide
-    const sweep=(1-glide)*Math.sin(a-.32)
+    const reach=1-.28*recovery*effort
+    const h=effort*Math.cos(a+.13*Math.sin(a))
+    const sweep=effort*Math.sin(a-.32)
     g.save()
     if(far){g.translate(-12,-6);g.globalAlpha*=.79}
     const top=smooth((h+.19)/.38)

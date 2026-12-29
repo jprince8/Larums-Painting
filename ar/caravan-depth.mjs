@@ -1,4 +1,4 @@
-import {roadside,encounter} from './roadside.mjs?v=hello1'
+import {roadside,encounter} from './roadside.mjs?v=turn2'
 // All coordinates in the 1440 by 720 study, y down.
 const fragmentShader=`
 uniform sampler2D paint,sky,masks,atlas,passInk,verge;
@@ -182,12 +182,30 @@ vec3 carriage(vec2 v,float a,float t){
   float grip=1.-smoothstep(.38,1.25,length(wrist/vec2(23.,35.)));
   q=mix(q,vec2(587.,236.)+wrist,grip*pull);
   float alpha=texture2D(masks,uv(q)).b;
+  // Uncover the dark coat beneath the near arm as it leaves the lap.
+  float lifted=smoothstep(0.,.24,reply);
+  float oldArm=1.-smoothstep(.81,1.15,length((q-vec2(563,215))/vec2(30,49)));
+  alpha*=1.-oldArm*lifted;
   // The far forearm rotates separately about the planted elbow.
   alpha*=1.-smoothstep(608.,617.,q.x)*smoothstep(208.,217.,q.y);
   col=mix(col,texture2D(paint,uv(q)).rgb,alpha);
-  vec2 arm=rot(v-vec2(610.,226.-5.*pull-8.*reply),.65*pull+1.02*reply)+vec2(610.,226.);
+  vec2 arm=rot(v-vec2(610.,226.-5.*pull),.65*pull)+vec2(610.,226.);
   float sleeve=1.-smoothstep(.75,1.08,length((arm-vec2(632.,224.))/vec2(25.,10.)));
   col=mix(col,texture2D(paint,uv(arm)).rgb,sleeve);
+  if(reply>0.){
+   // Shoulder, elbow and near grip share the rope solver's joint angles.
+   vec2 shoulder=vec2(571,171);
+   vec2 elbow=shoulder+rot(vec2(-21,48),-.68*reply);
+   vec2 upper=shoulder+rot(v-shoulder,.68*reply);
+   vec2 fore=vec2(550,219)+rot(v-elbow,1.43*reply);
+   vec2 shaft=upper-vec2(571,171)-vec2(-21,48)*clamp(dot(upper-shoulder,vec2(-21,48))/2745.,0.,1.);
+   float coat=1.-smoothstep(10.,17.,length(shaft));
+   vec2 d=fore-vec2(550,219);
+   float cuff=1.-smoothstep(9.,14.,length(d-vec2(34,15)*clamp(dot(d,vec2(34,15))/1381.,0.,1.)));
+   col=mix(col,texture2D(paint,uv(upper)).rgb,lifted*coat);
+   col=mix(col,texture2D(paint,uv(fore)).rgb,lifted*cuff);
+  }
+  // End seated figure.
   v=panel;
  }
  col=wheel(col,v,vec2(267,421),vec2(58,151),6.*a);
@@ -237,6 +255,11 @@ float jawCover(vec2 q){
  float chin=331.-6.*segment(q.x,1045.,1068.)-11.*segment(q.x,1068.,1082.);
  return smoothstep(x-1.8,x+1.8,q.x)*(1.-smoothstep(chin-2.,chin+2.,y));
 }
+// Integrated smoothstep so the flock banks without a velocity jump.
+float bank(float age,float start,float duration){
+ float u=clamp((age-start)/duration,0.,1.);
+ return duration*u*u*u*(1.-.5*u)+max(0.,age-start-duration);
+}
 vec3 passing(vec3 under,vec2 p){
  float kind=visit.x,age=visit.y;
  if(kind<0.)return under;
@@ -244,21 +267,28 @@ vec3 passing(vec3 under,vec2 p){
  float start=kind==0.?1710.:kind==1.?1550.:1708.;
  float base=kind==0.?602.:kind==1.?554.:550.;
  float pathX=start-speed*age;
- float advance=grade()*(pathX-720.);
+ float airborne=kind==2.?smoothstep(3.74,6.9,age):0.;
+ if(kind==2.){
+  // Turn almost directly away after launch, then cross the skyline.
+  // Projected speed eases from 154 to 48 and back to 142 study px/s.
+  pathX-=34.*max(0.,age-3.23);
+  pathX+=106.*bank(age,3.74,2.46)-94.*bank(age,9.,6.);
+ }
+ float advance=grade()*(pathX-720.)*(1.-airborne);
  base+=advance;
  // Project about the ground contact. The team overtakes each subject
  // so it recedes towards the left, following the incline of the road.
  float size=1.+.00078*advance;
  // Road disparity at the feet, held rigid up the figure and trunk.
  float contact=mix(base,p.y,smoothstep(-42.,-5.,p.y-base));
- p.x-=look*groundDepth(contact);
+ p.x-=look*mix(groundDepth(contact),61.,airborne);
  vec2 local=p-vec2(pathX,base);
  if(kind==2.)local.y-=grade()*local.x*(1.-smoothstep(3.23,4.7,age));
  float planted=kind==1.?smoothstep(-58.,-9.,local.y):0.;
  // Keep the planted boot travelling exactly at road speed.
  local/=vec2(mix(size,1.,planted),size);
  if(kind==1.)local.y-=grade()*local.x*smoothstep(-70.,-8.,local.y);
- if(kind==2.)local.x+=105.*max(0.,age-3.23);
+
  // Seat the root flare on the inclined verge. Only grade the foot
  // of the trunk so the crown stays upright.
  if(kind==0.){
@@ -267,6 +297,7 @@ vec3 passing(vec3 under,vec2 p){
  }
  if(abs(local.x)>398.||local.y< -702.||local.y>16.)return under;
  vec4 dab=texture2D(passInk,(local+vec2(400.,703.))/vec2(800.,720.));
+ dab.rgb*=1.+.45*airborne;
  float span=kind==1.?36.:kind==0.?181.:215.;
  float shadow=spot(local,vec2(0.,2.),vec2(span,9.));
  if(kind==0.){
@@ -628,10 +659,10 @@ function pose(seconds){
  const t=(journey(seconds)%24+24)%24,a=t*tau/24,w=16*a
  const bounce=2.6*sin(23*a)+1.3*sin(43*a+.6)+1.1*sin(14*a)
  const pitch=.008*sin(17*a)+.005*cos(31*a)
- // Acknowledge the walker with the off hand. The other grip stays low.
+ // Acknowledge the walker with the near hand. The other grip stays low.
  const [kind,age]=encounter(seconds)
- const reply=kind===1?pulse(age,5.96,.53,.32,.69):0
- const quiet=kind===1?pulse(age,4.15,.5,3.03,.53):0
+ const reply=kind===1?pulse(age,4.14,.53,.32,.69):0
+ const quiet=kind===1?pulse(age,2.33,.5,3.03,.53):0
  const pull=tug(t)*(1-quiet)+cue(seconds)
  const lean=.044*sin(w-.88)+.023*sin(5*a)+.027*sin(23*a-1)-.063*(1-quiet)*tug(t+.08)-.105*cue(seconds+.08)+.055*response(seconds)
  const rise=-.7*bounce+1.7*sin(23*a-.91)+1.1*sin(w*2-.45)
@@ -640,9 +671,11 @@ function pose(seconds){
   return [375+1.8*sin(w-.4)+(x-375)*cos(pitch)-(y-451)*sin(pitch),
           451+bounce+(x-375)*sin(pitch)+(y-451)*cos(pitch)]
  }
- const hand=seat(584-9*pull,234-23*pull)
- const elbow=.65*pull+1.02*reply
- const other=seat(610+37*cos(elbow)-2*sin(elbow),226-5*pull-8*reply-37*sin(elbow)-2*cos(elbow))
+ const lift=.68*reply,bend=1.43*reply
+ const hand=seat(571-21*cos(lift)+48*sin(lift)+34*cos(bend)+15*sin(bend)-9*pull,
+                 171+21*sin(lift)+48*cos(lift)-34*sin(bend)+15*cos(bend)-23*pull)
+ const elbow=.65*pull
+ const other=seat(610+37*cos(elbow)-2*sin(elbow),226-5*pull-37*sin(elbow)-2*cos(elbow))
  const dip=pulse(t,1.5,1.1,.42,1.43)+.55*pulse(t,12.1,.77,.23,1.1)
     +.32*pulse(t,13.7,.47,.06,.72)-.32*pulse(t,18.8,.48,.45,1.27)
  const tilt=.55*dip+.31*sin(2*w-.2)-.18*tug(t-.25)-response(seconds)
