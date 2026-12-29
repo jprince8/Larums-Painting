@@ -1,8 +1,8 @@
-import {roadside,encounter} from './roadside.mjs?v=line1'
+import {roadside,encounter} from './roadside.mjs?v=depth2'
 // All coordinates in the 1440 by 720 study, y down.
 const fragmentShader=`
 uniform sampler2D paint,sky,masks,atlas,passInk,verge;
-uniform float time,fade,answer,reply;
+uniform float time,fade,answer,reply,flockX;
 uniform vec2 visit;
 uniform vec4 driver,ends,ropes[65];
 uniform vec3 eye;
@@ -415,7 +415,7 @@ void main(){
  // The rooks stay behind the entire team. Project each bird before
  // compositing, so a change in ground slope cannot bend its flight.
  if(visit.x==2.){
-  vec2 local=p-vec2(1708.-120.*visit.y+20.*max(0.,visit.y-3.23),695.);
+  vec2 local=p-vec2(flockX,695.);
   if(abs(local.x)<398. && local.y<16. && local.y> -702.){
    vec4 ink=texture2D(passInk,(local+vec2(400,703))/vec2(800,720));
    col=mix(col,ink.rgb*vec3(.85,.84,.9)*(1.+.38*smoothstep(3.,9.,visit.y)),ink.a);
@@ -587,7 +587,7 @@ export async function makeCaravan(T,sources){
  Object.assign(uniforms,{original:{value:original},opening:{value:enable?1:0},motion:{value:0},
   crop:{value:frame?new T.Vector4(200/2400,180/1360,2000/2400,1000/1360):new T.Vector4(0,0,1,1)}})
  const rig=makeReins()
- Object.assign(uniforms,{visit:{value:new T.Vector2()},answer:{value:0},reply:{value:0},ropes:{value:null},ends:{value:new T.Vector4()},driver:{value:new T.Vector4()}})
+ Object.assign(uniforms,{flockX:{value:0},visit:{value:new T.Vector2()},answer:{value:0},reply:{value:0},ropes:{value:null},ends:{value:new T.Vector4()},driver:{value:new T.Vector4()}})
  const material=new T.ShaderMaterial({uniforms,defines:sources?{FRONTAL:1}:{},side:T.DoubleSide,forceSinglePass:true,depthTest:false,transparent:true,depthWrite:false,fragmentShader,
   vertexShader:`varying vec2 art;
   void main(){art=vec2(uv.x,1.-uv.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`})
@@ -596,7 +596,7 @@ export async function makeCaravan(T,sources){
   const elapsed=uniforms.time.value
   const [kind,age]=encounter(elapsed)
   uniforms.visit.value.set(kind,age)
-  pass.update(kind,age,uniforms.look.value)
+  uniforms.flockX.value=pass.update(kind,age,uniforms.look.value)
   uniforms.motion.value=journey(elapsed)
   uniforms.answer.value=response(elapsed)
   const {data,ends,driver,reply}=rig(elapsed)

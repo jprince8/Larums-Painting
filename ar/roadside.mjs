@@ -39,21 +39,23 @@ export function walkerPose(t,look=0){
  const headX=Math.max(shoulder[0]+30,953-11*(1+.58*look)-76*gaze)
  return {shoulder,elbow,wrist,tip,gaze,chest,raise,flex,headX}
 }
-// Anchor each line to its own takeoff point. The road still carries
-// planted feet at 120 units/s. Each bird keeps its own fixed flight velocity.
+// Move at constant velocity in the painting's 3D space. Before
+// liftoff only the moving road carries a bird. After liftoff its
+// velocity relative to the ground adds to the tracking camera speed.
 export function rookPose(age,i,look=0){
  const launch=[2.78,3.19,3.74][i],t=age-launch,u=Math.max(0,t)
- const groundX=1708+(i-1)*140-120*Math.min(age,launch)
+ const road=120,back=[134,91,66][i],climb=[97,70,63][i]
+ const groundX=1708+(i-1)*140-road*Math.min(age,launch)
  const groundY=550+(.068+.042*look)*(groundX-720)
- const start=.405-.024*i,away=u/(u+7)
- const size=start/(1+1.65*away)
- // Sample the same road disparity as the shader until liftoff.
- // Then recede uniformly towards the sky plane along the flight line.
+ const start=.405-.024*i
  const f=Math.min(1,Math.max(0,(groundY-480)/217))
  const depth=61-120*f*f*(3-2*f)
- const x=groundX-[115,105,98.5][i]*u+look*(depth+(61-depth)*u/16)
- const y=groundY-90*start-[40,33,32][i]*u
- return {t,u,x,y,away,size}
+ // Project both coordinates, wing span and camera disparity with
+ // one reciprocal distance. A straight path stays straight in AR.
+ const scale=1/(1+.112*u)
+ const x=720+(groundX-720-(road+back)*u)*scale+look*(61+(depth-61)*scale)
+ const y=360+(groundY-90*start-360-climb*u)*scale
+ return {t,u,x,y,away:1-scale,size:start*scale}
 }
 export function roadside(T,sheet){
  const canvas=document.createElement('canvas')
@@ -61,7 +63,7 @@ export function roadside(T,sheet){
  const g=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas)
  texture.flipY=false;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter
  const tau=2*Math.PI
- let last=''
+ let last='',centre=0
  function clip(points,draw){
   g.save();g.beginPath()
   for(const [x,y] of points)g.lineTo(x,y)
@@ -190,11 +192,10 @@ export function roadside(T,sheet){
    }
   })
  }
- function rook(age,i,look){
-  const {t,u,x,y,away,size}=rookPose(age,i,look)
+ function rook(age,i,look,pose){
+  const {t,u,x,y,away,size}=pose
   const crouch=gesture(t,-.31,.19,.025,.12)
   const open=smooth((t+.095)/.21)
-  const centre=1708-120*age+20*Math.max(0,age-3.23)
   const phase=tau*((2.68-.13*i)*u+.42*(1-Math.exp(-2.8*u))+.044*Math.sin(4*u+i)*open)
   // Rooks keep beating their wings. Ease the amplitude after the
   // hard launch strokes and stagger effort across the flock.
@@ -269,15 +270,21 @@ export function roadside(T,sheet){
   g.restore()
  }
  return {texture,update(kind,age,look=0){
-  if(kind<0)return
+  if(kind<0)return 0
   const key=kind===0?'tree':kind+'-'+Math.floor(age*60)+":"+Math.round(look*150)
-  if(key===last)return
+  if(key===last)return centre
   last=key
   g.clearRect(0,0,800,720)
   g.save();g.translate(400,703)
   if(kind===0)oak()
   else if(kind===1)walker(age,look)
-  else for(let i=2;i>=0;i--)rook(age,i,look)
+  else{
+   // Keep the moving texture centred on the projected flock.
+   const flock=[0,1,2].map(i=>rookPose(age,i,look))
+   centre=(flock[0].x+flock[2].x)/2
+   for(let i=2;i>=0;i--)rook(age,i,look,flock[i])
+  }
   g.restore();texture.needsUpdate=true
+  return centre
  }}
 }
