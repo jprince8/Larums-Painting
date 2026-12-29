@@ -1,3 +1,4 @@
+import {addOpening} from './awakening.mjs?v=glow1'
 import {breachAge} from './timing.mjs?v=two120'
 import {whaleFrames} from './whale-frames.mjs'
 import {fleetClock} from './fleet-clock.mjs?v=auto1'
@@ -346,6 +347,7 @@ export async function makeRelief(evening,texture){
  const uniforms={eye:{value:eye},seconds:{value:0},image:{value:texture},fade:{value:0}}
  const animate=evening?fleet(group,uniforms,assets):valley(group,uniforms,assets)
  const whale=evening?await breachLayer(group,uniforms):null
+ let opening=await addOpening(group,evening,uniforms.fade)
  let last=0
  function update(plane,now,opacity){
   const pose=eyeFromPose(T,plane)
@@ -356,6 +358,7 @@ export async function makeRelief(evening,texture){
   }
   const t=texture.image.currentTime
   uniforms.seconds.value=t
+  if(opening){opening(t);if(t>=7)opening=null}
   uniforms.fade.value=opacity
   animate?.(t)
   whale?.(t,now)
