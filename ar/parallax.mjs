@@ -356,7 +356,7 @@ export async function makeRelief(evening,texture){
    eye.lerp(pose,dt>400?1:1-Math.exp(-dt/95))
    last=now
   }
-  const t=texture.image.currentTime
+  const t=evening?texture.image.currentTime:texture.image.currentTime%60
   uniforms.seconds.value=t
   if(opening){opening(t);if(t>=7)opening=null}
   uniforms.fade.value=opacity

@@ -38,7 +38,7 @@ function pause(scene){
  scene.rivers?.pause()
  scene.foley?.pause()
  scene.last=null
- scene.visit?.pause()
+ scene.download?.abort()
  scene.spray?.clear()
 }
 function release(){
@@ -55,7 +55,7 @@ function release(){
 function stop(){
  closed=true
  release()
- for(const scene of scenes.values()){scene.visit?.dispose();scene.foley?.close()}
+ for(const scene of scenes.values()){scene.visit?.dispose();if(scene.local)URL.revokeObjectURL(scene.local);scene.foley?.close()}
  session.close()
  ar?.renderer.setAnimationLoop(null)
  ar?.controller?.stopProcessVideo()
@@ -94,10 +94,9 @@ function resume(scene){
  }
  const {film,visit}=scene
  const request=scene.request={}
+ scene.retryAt=null
  scene.playing=true
  if(visit){
-  // play() can remain pending with a decoded still and no pause event
-  // after a target handoff. Watch actual media progress, even while buffering.
   clearInterval(scene.monitor)
   let last=film.currentTime,changed=performance.now()
   scene.monitor=setInterval(()=>{
@@ -105,33 +104,50 @@ function resume(scene){
    if(film.currentTime!==last&&!film.seeking){
     last=film.currentTime
     changed=performance.now()
-    scene.retries=0
+    scene.started=true
     return
    }
-   if(performance.now()-changed<(scene.retries?4500:2000))return
-   if(film.readyState<1&&!scene.started)return
-   pause(scene)
-   if(scene.retries>=2)return fail('The painting stopped playing. Please try again.')
-   scene.retries=(scene.retries||0)+1
-   if(scene.retries===2){
-    film.load()
-    film.currentTime=last
-   }else if(film.readyState>=1)film.currentTime=last
-   resume(scene)
-  },400)
-  visit.resume()
+   if(!scene.started||performance.now()-changed<3500)return
+   recover(scene,last)
+  },500)
  }
  film.play().then(()=>{
   if(scene.request!==request)return
   scene.started=true
-  scene.needsSound=film.muted||visit?.soundBlocked()
+  scene.needsSound=film.muted
   status(scene.needsSound?'Tap anywhere for sound':null)
  }).catch(e=>{
   if(scene.request!==request||e.name==='AbortError')return
+  if(visit&&(e.name!=='NotAllowedError'||film.muted))return retryPrompt(scene,film.currentTime)
   if(e.name!=='NotAllowedError'||film.muted)return fail('Unable to play the animation. Please try again.')
   film.muted=true
   resume(scene)
  })
+}
+// Keep tracking while replacing a stalled network stream with a complete
+// local file. Never tear down the camera because a painting stopped.
+function retryPrompt(scene,time){
+ pause(scene)
+ scene.retryAt=time
+ status('Tap to resume Autumn Water')
+}
+async function recover(scene,time){
+ pause(scene)
+ if(scene.local)return retryPrompt(scene,time)
+ const controller=scene.download=new AbortController()
+ status('Buffering Autumn Water…')
+ try{
+  const response=await fetch(scene.film.src,{signal:controller.signal})
+  if(!response.ok)throw Error('Film unavailable')
+  const blob=await response.blob()
+  if(controller.signal.aborted)return
+  scene.local=URL.createObjectURL(blob)
+  scene.film.src=scene.local
+  scene.film.currentTime=time
+  resume(scene)
+ }catch{
+  if(!controller.signal.aborted)retryPrompt(scene,time)
+ }
 }
 $('#view').addEventListener('click',()=>{
  const scene=active?.scene
@@ -142,6 +158,14 @@ $('#view').addEventListener('click',()=>{
   if(blocked)scene.foley.unlock()
   else scene.foley.toggle()
   status(null)
+  return
+ }
+ if(scene?.retryAt!=null){
+  const time=scene.retryAt
+  scene.retryAt=null
+  scene.film.load()
+  scene.film.currentTime=time
+  resume(scene)
   return
  }
  if(!scene?.needsSound)return
@@ -160,7 +184,7 @@ try{
  if(!navigator.mediaDevices?.getUserMedia)throw Error('Open this link in Safari or Chrome to use the camera.')
  const [{trackPainting},{breachAge},T,{MindARThree},{makeRelief}]=await Promise.all([
   import('./corners.mjs?v=gilt1'),import('./timing.mjs?v=two120'),
-  import('three'),import('./mindar-image-three.prod.js'),import('./parallax.mjs?v=glow1')
+  import('three'),import('./mindar-image-three.prod.js'),import('./parallax.mjs?v=film8')
  ])
  ar=new MindARThree({container:$('#view'),imageTargetSrc:'./gallery.mind?v=caravan32',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
  ar.renderer.setClearColor(0,0)
@@ -172,7 +196,7 @@ try{
   const film=session.films[Number(evening)]
   film.loop=film.playsInline=true
   film.preload='auto'
-  film.src=evening?'./ocean.mp4?v=two120':'./river.mp4?v=branch1'
+  film.src=evening?'./ocean.mp4?v=two120':'./river.mp4?v=film8'
   const texture=new T.VideoTexture(film)
   texture.colorSpace=T.SRGBColorSpace
   const scene={film,texture,opacity:0}
@@ -186,12 +210,12 @@ try{
   film.addEventListener('playing',()=>{scene.retrying=false})
   scenes.set(evening,scene)
   scene.ready=Promise.all([makeRelief(evening,texture),
-   evening?import('./spill.mjs'):import('./encounter.mjs?v=session1'),
+   evening?import('./spill.mjs'):import('./encounter.mjs?v=film8'),
    evening?import('./frame-fit.mjs?v=gilt1'):null
   ]).then(([relief,effect,frame])=>{
    if(closed)return
    if(evening)scene.spray=effect.arSpray()
-   else scene.visit=effect.encounter(ar,relief.eye,film,session.context)
+   else scene.visit=effect.encounter(ar,relief.eye,film)
    scene.track=trackPainting(T,ar,relief,frame?.giltAlignment())
   })
   return scene
