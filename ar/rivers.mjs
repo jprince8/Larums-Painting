@@ -1,0 +1,543 @@
+// Artwork coordinates are 880 by 660. Each itinerary gives a spline parameter, waterline
+// station and perspective scale. Hermite interpolation keeps the heading
+// continuous around the bend. Time always runs forward, including upstream.
+const passages=[
+ [[6,829,455,.16],[9,766,464,.22],[12,743,492,.32],[15,693,524,.48],[18,586,553,.68],[21,436,590,.91],[24,259,644,1.23],[27,49,735,1.63],[30,-238,856,2]],
+ [[6,882,865,2],[10,568,728,1.63],[13,448,636,1.24],[16,321,567,.93],[19,235,516,.67],[22,197,469,.44],[25,174,435,.29],[28,120,420,.21],[30,70,417,.17]]
+]
+function passagePainter(T,number){
+ const {sin,cos,PI,max,min,abs,sqrt}=Math, second=number===2
+ const sat=v=>max(0,min(1,v)),ease=v=>sat(v)**2*(3-2*sat(v))
+ const mix=(a,b,t)=>a+(b-a)*t
+ const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d')
+ const scale=1.25, waterTop=400
+ canvas.width=880*scale; canvas.height=(660+660-waterTop)*scale
+ ctx.scale(scale,scale)
+ const texture=new T.CanvasTexture(canvas)
+ texture.flipY=false;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter
+ const route=passages[number-1]
+ function sampleRoute(t){
+  let n=0
+  while(n<route.length-2&&route[n+1][0]<t)n++
+  const a=route[max(0,n-1)],b=route[n],c=route[n+1],d=route[min(n+2,route.length-1)]
+  const dt=c[0]-b[0],u=sat((t-b[0])/dt)
+  return [1,2,3].map(k=>mix(b[k],c[k],ease(u))+dt*u*(1-u)*((1-u)*(c[k]-a[k])/(c[0]-a[0])-u*(d[k]-b[k])/(d[0]-b[0])))
+ }
+ // Integrate projected travel in apparent boat lengths, not equal times
+ // between bends. The same distance takes more time when the boat is small.
+ // A constant speed in scaled picture space prevents acceleration at the pier.
+ const start=second?5.7:-.7, period=second?54:76
+ const travel=[start],step=1/32
+ const speed=s=>29*s**.74*(second?1:.32+.68*ease((s-.18)/.47))
+ let prev=sampleRoute(6)
+ for(let i=1;i<=24/step;i++){
+  const next=sampleRoute(6+i*step)
+  travel.push(travel[i-1]+Math.hypot(next[0]-prev[0],next[1]-prev[1])/speed(.5*(prev[2]+next[2])))
+  prev=next
+ }
+ const finish=travel.at(-1)
+ function when(u){
+  const i=(u-6)/step,k=Math.floor(i)
+  return mix(travel[k],travel[k+1]??finish,i-k)
+ }
+ function station(t){
+  let lo=0,hi=travel.length-1
+  while(hi-lo>1){
+   const mid=(lo+hi)>>1
+   if(travel[mid]<t)lo=mid
+   else hi=mid
+  }
+  return sampleRoute(6+step*(lo+sat((t-travel[lo])/(travel[hi]-travel[lo]))))
+ }
+ const landing=i=>5.25+.95*i
+ const takeoff=i=>when(second?13.05+.42*i:17.72-.57*i)
+ function view(t){
+  const [x,y,s]=station(t),a=station(t-.06),b=station(t+.06)
+  const dy=(b[1]-a[1])/.31,dx=b[0]-a[0],len=Math.hypot(dx,dy)||1
+  return {x,y,s,along:dx/len,deep:dy/len}
+ }
+ // Short chisel marks, with the broken edges fixed in the subject's
+ // local coordinates. No random regeneration as the boat turns.
+ function path(col,p,weight=0){
+  ctx.fillStyle=col
+  if(!weight){
+   ctx.beginPath();ctx.moveTo(...p[0])
+   for(let i=1;i<p.length;i++)ctx.lineTo(...p[i])
+   ctx.closePath();ctx.fill()
+   return
+  }
+  for(let j=1;j<p.length;j++){
+   const [x,y]=p[j-1],[X,Y]=p[j],dx=X-x,dy=Y-y
+   const n=weight*.55/(Math.hypot(dx,dy)||1),a=-dy*n,b=dx*n
+   const marks=[[0,-.48],[.21,-1.1],[.38,-.73],[.77,-.96],[1.04,-.36],
+    [.92,.19],[1,.52],[.54,1.1],[.16,.68],[-.04,1.05]]
+   ctx.beginPath()
+   for(const [along,across] of marks)ctx.lineTo(x+along*dx+across*a,y+along*dy+across*b)
+   ctx.fill()
+  }
+ }
+ function oval(col,[x,y],w,h,angle=0){
+  const a=cos(angle),b=sin(angle)
+  const mark=[[-1,-.18],[-.52,-.87],[.04,-.71],[.62,-1],[1,.01],[.77,.53],[.12,.98],[-.72,.68]]
+  path(col,mark.map(([u,v])=>[x+u*w*a-v*h*b,y+v*h*a+u*w*b]))
+ }
+ const cream='#dece9e',wake='#c9c39d'
+ // A tapered plank hull in local longitudinal, transverse and vertical
+ // coordinates. Reproject its stations, benches, oars and crew at every turn.
+ const cadence=second?1.56:1.35
+ const seat=second?1:-43
+ function paddle(t,side){
+  const push=sin(t*cadence),lift=max(0,cos(t*cadence)),d=second?52:61
+  return [seat+8+d*.83*push,side*(21+d*(1-.26*push**2)),-3+12*lift]
+ }
+ function surface(v,u,w){
+  return [v.x+v.s*(u*v.along-w*v.deep),v.y+.31*v.s*(u*v.deep+w*v.along)]
+ }
+ function boat(t,reflection){
+  const {x,y,s,along,deep}=view(t)
+  if(t<start||t>=finish||y>865)return
+  const stroke=t*cadence,roll=.022*sin(2.1*t),bob=sin(2.63*t)*.65
+  const sign=reflection?-1:1
+  ctx.save()
+  // The stone soffit and the banks occlude the craft as it rounds the bend.
+  if((second&&t>when(22))||(!second&&t<when(11.9))){
+   ctx.clip(new Path2D(second?
+    'M111 441 Q134 404 191 395 Q231 397 266 439 L394 526 L0 526 L113 468 Z':
+    'M714 478 Q737 409 797 445 L791 479 L786 515 L584 530 L692 502 Z'))
+  }
+  ctx.translate(x,y);ctx.scale(s,s)
+  const P=([u,v,h])=>[u*along-v*deep,(deep*u+along*v)*.31-sign*(h+v*roll+bob)]
+  const poly=(c,...pts)=>path(c,pts.map(P)),line=(c,w,...pts)=>path(c,pts.map(P),w)
+  const dab=(c,p,w,h,r=0)=>oval(c,P(p),w,h,r*sign)
+  const ribs=second?[[-79,1,16],[-64,12,13],[-32,19,11],[0,21,10],[36,18,11],[61,11,13],[80,0,17]]:
+                     [[-96,16,14],[-78,21,12],[-42,23,11],[13,23,11],[59,22,12],[85,16,14],[99,10,18]]
+  const rim=(side,off=0)=>ribs.map(([u,v,h])=>[u,v*side,h+off])
+  // Block in the shadow, then pull a few interrupted strokes along it.
+  const hull=side=>{
+   const top=rim(side),base=ribs.map(([u,v])=>[u*.92,side*v*.82,0])
+   poly(second?'#323f3c':'#503127',...top,...base.reverse())
+   for(let i=1;i<top.length;i++){
+    const a=top[i-1],b=top[i]
+    const pick=(u,d)=>[mix(a[0],b[0],u),mix(a[1],b[1],u),mix(a[2],b[2],u)-d]
+    line(second?['#536860','#455851','#2d4a49'][i%3]:['#91502d','#844024','#a25831'][i%3],
+     6+i%3,pick(-.03,6),pick(.62,4),pick(1,5))
+    if(i!==3)line(i%2?'#c29251':'#dfb96d',3.6,pick(.09,1),pick(i%2?.72:1.04,.2))
+    if(i%2)line('#443123',4,pick(.38,8),pick(1,10))
+   }
+  }
+  const oar=(side)=>{
+   const lock=[seat+8,side*21,13],blade=paddle(t,side)
+   const grip=lock.map((v,k)=>v+(v-blade[k])*.32)
+   line('#59402a',4.1,grip,blade)
+   line('#c09557',2.45,lock,blade)
+   const toe=blade.map((v,k)=>mix(lock[k],v,.79))
+   line('#89542d',6.7,toe,blade)
+   if(!reflection&&blade[2]<1){
+    const wet=[blade[0],blade[1],0]
+    dab('#635744',wet,7,2)
+    dab('#eddbad',wet,5,1.15)
+   }
+   return grip
+  }
+  hull(1)
+  poly('#402e25',...rim(1),...rim(-1).reverse())
+  line('#855333',7,[-64,6,6],[49,6,7])
+  for(const u of (second?[-39,35]:[-59,21]))line('#ab7e4c',6,[u,-17,10],[u,16,10])
+  if(!second){
+   // The produce reads as two masses of colour like the ochre banks.
+   dab('#85532d',[40,0,15],35,10,-.19)
+   dab('#c28a42',[47,-5,16],18,8,-.12)
+   dab('#657039',[24,-5,20],16,9,.24)
+   dab('#a6a044',[31,-6,24],9,5,-.24)
+   dab('#b44924',[49,4,23],14,7,.34)
+   dab('#d98b32',[56,1,26],8,4,-.31)
+   line('#e1b562',3,[29,-12,17],[46,-11,17])
+  }else{
+   dab('#824e2c',[-47,3,14],15,6)
+   dab('#ba8f54',[-51,-1,17],10,4,.18)
+  }
+  const farHand=second?oar(1):[seat+9,4,23]
+  const lean=-7*sin(stroke)+1,shoulder=seat+lean,head=[shoulder-2,0,39+.85*cos(stroke)]
+  const coat=second?'#8a3921':'#364949',light=second?'#b7612e':'#67756a'
+  function arm(side,hand){
+   const elbow=[shoulder-6,side*8,22+2*cos(stroke)]
+   line(coat,8,[shoulder,side*5,31],elbow,hand)
+   line(light,4.4,[shoulder,side*5,32],elbow)
+   dab('#b18452',hand,2.8,2.3)
+  }
+  arm(1,farHand)
+  dab('#352d26',[seat-6,0,12],13,7)
+  line('#3c3027',17,[seat,0,11],[shoulder,0,33])
+  line(coat,15,[seat,0,14],[shoulder-1,0,33])
+  line(light,6,[seat-3,-2,20],[shoulder-4,-3,32])
+  dab('#563527',[head[0],0,37],6.6,8)
+  dab('#bb8452',[head[0]-2,-2,37],4.5,5,.22)
+  dab('#493727',[head[0],0,42],10,2.6,-.17)
+  dab(second?'#574836':'#bc8c41',[head[0],0,44],7,5,-.09)
+  dab(second?'#8e6a40':'#e0b363',[head[0]-2,0,43],9.4,2.1,-.2)
+  hull(-1)
+  arm(-1,oar(-1))
+  ctx.restore()
+ }
+ // Mallards. The shoulder and the hand articulate with a phase delay as
+ // in minute/birds.js, grouped into a single painted fan.
+ function duck(t,index){
+  const dir=second?1:-1
+  const land=landing(index),rise=takeoff(index)
+  const a=(t-land)*.77,b=(t-rise)*.77
+  const approach=max(0,-a),depart=max(0,b)
+  const s=(index?.94:1.085)*(second?.97:1)
+  const glide=49*min(0,a)+41*(1-Math.exp(-max(0,a)*1.18))
+  const swim=(second?48:72)*sat((t-land)/(rise-land))
+  const x=(second?238:604)+dir*(glide+swim-index*51-approach**2*57+depart*45+depart**2*69)
+  const y=(second?557:589)-index*21+4*sin(.58*a+index)+2*sin(.8*t)*.21
+  const alt=approach*25+approach**2*24+depart*11+depart**2*33
+  const reach=1-ease((a+.12)/.56)+ease((b+.29)/.45)
+  const beat=(t+index*.23)*PI*2*3.55
+  return {x,y,alt,s,dir,beat,reach,a,b,index}
+ }
+ function mallard(d,mirror){
+  const {x,y,alt,s,dir,beat,reach,a,b,index}=d
+  if(x< -60||x>940)return
+  ctx.save()
+  ctx.translate(x,y);ctx.scale(s*dir,s*(mirror?-1:1))
+  ctx.translate(0,-alt-2.8-1.5*reach*sin(beat+.6))
+  ctx.rotate(.05*sin(.99*a)-.22*max(ease((b+.28)/.46),1-ease(abs(a)/.6)))
+  const hen=index===1
+  const ink='#342d27',breast=hen?'#95633b':'#723c27',feather=hen?'#795333':'#777364'
+  function wing(side){
+   if(reach<.01)return
+   const shoulder=.28+.98*sin(beat),hand=.15+1.08*sin(beat-.81)-.35*max(0,cos(beat))
+   const span=(u,v)=>{
+    const arm=min(v,11),tip=max(0,v-11),out=(arm*cos(shoulder)+tip*cos(hand))*reach
+    return [u-side*.32*out-3.3*tip/12,-3+out*side*.26-(arm*sin(shoulder)+tip*sin(hand))*reach]
+   }
+   path(side>0?feather:'#66543d',[span(-8,0),span(4,0),span(6,9),span(2,20),span(-7,15)])
+   path('#4b4134',[span(-6,8),span(5,10),span(0,22),span(-3,19),span(-6,22),span(-9,16)])
+   path('#918774',[span(-6,6),span(3,10)],3)
+  }
+  wing(-1)
+  if(reach>.15)for(let j=0;j<2;j++){
+   const leg=a<.2&&a>-.65?6:-7
+   path('#c07c33',[[j-1,0],[leg*.65,3+j],[leg,4.2+j]],1.45)
+  }
+  path(ink,[[-7,-3],[-16,-6],[-10,.5],[-4,2]])
+  oval(breast,[3,-1],10.8,5.5,.1)
+  oval(hen?'#ac7845':'#c4b8a0',[-3,.2],10,4.4)
+  oval(feather,[-4,-2.6],9.3,3.5,.04)
+  path(hen?'#583925':'#494941',[[-12,-3],[-6,-1]],2.7)
+  const hx=9+reach*4,hy=-8+reach*2.2+.7*sin(a*2.3)-1.2*ease((b+.95)/.6)
+  path(breast,[[7,0],[hx,hy]],7)
+  oval(hen?'#805434':'#233f34',[hx,hy],4.9,4.5)
+  oval(hen?'#bb8e50':'#506856',[hx-1,hy-2],3.1,1.7,-.15)
+  path(hen?'#b58045':'#d6a64b',[[hx+2,hy],[hx+9,hy+1]],2.55)
+  wing(1)
+  ctx.restore()
+ }
+ // Reconstruct each event from its time of contact. The wavefront stays
+ // in river coordinates even after the blade or bird has left the water.
+ const impacts=new Float32Array(56)
+ let count=0
+ function impact([x,y],age,s,dir,force){
+  if(age<0||age>=2.8||x< -100||x>980||y>710)return
+  if(count<14)impacts.set([x,y,age,s],4*count++)
+  ctx.save()
+  const r=s*(4+25*age),fade=(1-age/2.8)**1.45
+  for(let j=0;j<16;j++){
+   const a=j*PI/8+.13*sin(x+j*6.6),b=a+.33
+   const pt=u=>[x+r*cos(u),y+r*.26*sin(u)]
+   const l=pt(a),h=pt(b)
+   ctx.globalAlpha=fade*(.55+.4*sin(j*5.4+age*3)**2)
+   path('#51483b',[l,h],2.7*s)
+   path('#f7e6b9',[[l[0],l[1]-s],[h[0],h[1]-s]],1.7*s)
+  }
+  // Short broken fan of spray, falling back under gravity.
+  for(let k=0;k<13;k++){
+   const u=age-.013*k,vy=force*(28+39*sin(k*12.1)**2)
+   if(u<0||u>vy/131)continue
+   const px=x+s*u*(47*cos(k*7.2)-dir*22),py=y+s*(131*u*u-vy*u+sin(k*2)*3)
+   ctx.globalAlpha=.94*(1-(131*u/vy)**3)
+   oval(k%4?'#f8e9c4':'#85745a',[px,py],s*(1.2+u*3),s*1.1,k*.6)
+  }
+  ctx.restore()
+ }
+ function disturbance(t,d){
+  const {s,index,dir}=d
+  const land=landing(index),rise=takeoff(index)
+  for(const event of [land,land+.34,rise-.16,rise+.13]){
+   const hit=duck(event,index)
+   impact([hit.x,hit.y],t-event,s*(event===land||event>rise?1:.69),dir,event>rise-.2?1.45:1.15)
+  }
+  // A pair of ripples shed at the flanks, opening behind the swimming bird.
+  for(const side of [-1,1]){
+   let prev
+   for(let j=0;j<=16;j++){
+    const age=j*.13,at=t-age
+    if(at<land||at>rise)continue
+    const v=duck(at,index)
+    const xy=[v.x-dir*(4+age*14)*s,v.y+side*(2+age*4.3)*s+.55*sin(j+t*4)]
+    if(prev){
+     ctx.globalAlpha=.86*(1-age/2.2)
+     path('#554532',[prev,xy],2.8*s)
+     path('#efe3bd',[[prev[0],prev[1]-1],[xy[0],xy[1]-1]],1.8*s)
+    }
+    prev=xy
+   }
+  }
+  ctx.globalAlpha=1
+ }
+ function rowing(t){
+  const v=view(t)
+  if(t<start||t>=finish||v.y>740||(!second&&v.x>788)||(second&&v.x<118))return
+  for(const side of [-1,1]){
+   // Entry, mid-pull and extraction use the same blade path as the rower.
+   if(second||side===-1)for(const phase of [Math.acos(.25),PI,2*PI-Math.acos(.25)]){
+    const hit=(phase+2*PI*Math.floor((cadence*t-phase)/(2*PI)))/cadence
+    if(hit<start||t-hit>=2.8)continue
+    const pose=view(hit),[u,w]=paddle(hit,side)
+    impact(surface(pose,u,w),t-hit,pose.s*(phase===PI?.68:1),side,phase===PI?.32:.93)
+   }
+   // Curl around the bow and spread down both sides of the hull.
+   let prev
+   for(let i=0;i<=24;i++){
+    const f=i/24
+    const p=surface(v,(second?79:98)-f*133,side*((second?1:10)+sqrt(f)*41+2*sin(17*f-3*t)))
+    if(prev){
+     ctx.globalAlpha=(1-f)*(.64+.32*sin(f*23-4*t))
+     path('#584b39',[prev,p],4*v.s)
+     path('#f5dfae',[[prev[0],prev[1]-v.s],[p[0],p[1]-v.s]],2.6*v.s)
+    }
+    prev=p
+   }
+   ctx.globalAlpha=1
+  }
+ }
+ function trail(t){
+  if(t<start||t>finish+3.3||(!second&&view(t).x>788))return
+  const histories=[]
+  for(let j=0;j<=60;j++){
+   const age=j*.054,now=t-age
+   if(now<start||now>=finish)continue
+   histories.push({age,...view(now)})
+  }
+  for(const side of [-1,1]){
+   let prev
+   for(const v of histories){
+    const age=v.age
+    const w=side*(15+age*25+sin(8*age+2*t)*1.5)*v.s
+    const end=(second?56:77)*v.s
+    const xy=[v.x-end*v.along-w*v.deep,v.y+.31*(w*v.along-end*v.deep)]
+    if(prev){
+     const light=.5+.3*sin(9*age-2.3*t+side)+.2*sin(23*age+3*t)
+     ctx.globalAlpha=(1-age/3.3)**1.4
+     path('#513b2e75',[[prev[0],prev[1]+1.6],[xy[0],xy[1]+1.6]],2.3*v.s)
+     ctx.globalAlpha*=.32+.66*light
+     path(wake,[prev,xy],(1.1+1.9*light)*v.s)
+     if(light>.68)oval(cream,xy,2.8*v.s,.8*v.s)
+    }
+    prev=xy
+   }
+  }
+  ctx.globalAlpha=1
+ }
+ function band(top,offset,fn){
+  ctx.save();ctx.beginPath();ctx.rect(0,top+offset,880,660-top);ctx.clip()
+  ctx.translate(0,offset);fn();ctx.restore()
+ }
+ // Pigment coordinates travel with each subject, independently of the water.
+ const anchors=new Float32Array(9)
+ texture.userData={anchors,impacts}
+ let active=false
+ function update(time){
+  const t=time%period
+  const live=t>.4&&t<finish+3.35
+  if(!live&&!active)return
+  impacts.fill(0);count=0
+  active=live
+  ctx.clearRect(0,0,880,920)
+  if(live){
+   const ducks=[duck(t,1),duck(t,0)]
+   const craft=view(t)
+   anchors.set([craft.x,craft.y,craft.s])
+   ducks.forEach((d,i)=>anchors.set([d.x,d.y-d.alt,d.s],3+3*i))
+   band(waterTop,260,()=>{
+    ctx.globalAlpha=.58;boat(t,true)
+    for(const d of ducks)if(d.alt<100){ctx.globalAlpha=.52*(1-d.alt/100);mallard(d,true)}
+    ctx.globalAlpha=1;trail(t)
+    rowing(t)
+    for(const d of ducks)disturbance(t,d)
+   })
+   band(0,0,()=>{
+    boat(t,false)
+    for(const d of ducks)mallard(d,false)
+   })
+  }
+  texture.needsUpdate=true
+ }
+ return {texture,update}
+}
+// Each painting owns its textures, relief and clock. Both use the same brush motion.
+const common=`
+uniform vec2 eye;
+uniform float second;
+varying vec2 point;
+const vec2 dim=vec2(880.,660.);
+`
+const vertexShader=common+`
+void main(){
+ point=vec2(uv.x,1.-uv.y)*dim;
+ // A fixed aperture. Each rigid plane is sampled with a uniform offset.
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+}`
+const fragmentShader=common+`
+uniform sampler2D paintLayer,motion,far,actors;
+uniform vec3 anchors[3];
+uniform vec4 impacts[14];
+uniform float t,fade;
+// Only the narrow strip outside the opening uses reflected edge paint.
+vec2 coords(vec2 p){return 1.-abs(1.-abs(p/dim));}
+vec3 paint(vec2 q){return texture2D(paintLayer,coords(q)).rgb;}
+// Adapted from Evening Passage's waves and reflected pigment transport.
+// Compress wavelengths towards the bridge, crossing the current at two angles.
+vec3 flow(vec2 q){
+ // Perspective compresses the stroke spacing and the speed at both arches.
+ // Downstream distance has one origin and one phase across the entire river.
+ float h=max(0.,q.y-mix(432.,392.,second));
+ float x=mix(q.x,880.-q.x,second),z=log(1.+h*.012)*86.;
+ float swell=sin(.021*x-.23*z+1.42*t)+.67*sin(.034*x+.37*z-1.79*t)+.39*sin(.06*x-.51*z+2.23*t);
+ float ripple=sin(.065*x+.84*z-2.85*t+swell*.61)+.51*sin(.094*x-1.29*z+3.43*t);
+ float near=smoothstep(0.,mix(209.,249.,second),h);
+ vec2 bend=vec2(swell*2.3+ripple*1.28,swell*.78+ripple*.49)*(.28+near);
+ float phase=fract(t*.215+z*.013+x*.00071+.032*swell);
+ vec2 drift=vec2((1.-2.*second)*(17.+near*14.),-3.6)*(.24+near);
+ vec3 a=paint(q+bend-drift*(phase-.5));
+ vec3 b=paint(q+bend-drift*(fract(phase+.5)-.5));
+ float glint=.047*smoothstep(1.04,1.65,ripple+.28*swell)*(.34+near);
+ return mix(b,a,smoothstep(.12,.88,1.-abs(phase*2.-1.)))+glint*vec3(1.,.9,.67);
+}
+void main(){
+ // Compute visibility at the near roof. Never interpolate depth across
+ // a tree, a building or the masonry. The bridge moves with the far house.
+ vec2 nearPoint=point-eye*.016;
+ vec2 farPoint=point-eye*.026;
+ float rear=clamp((texture2D(far,coords(nearPoint)).a*255.-128.)/127.,0.,1.);
+ vec2 q=rear>.5?farPoint:nearPoint;
+ vec2 uv=coords(q);
+ float gust=(.64+.36*sin(.91*t-.008*q.x))*sin(1.68*t-.016*q.x+.01*q.y)+.28*sin(3.22*t+.047*q.y+.03*q.x);
+ vec3 mask=texture2D(motion,uv).rgb;
+ vec2 wind=mask.g*vec2(1.65*gust,.58*gust);
+ vec3 c=mix(paint(nearPoint+wind),texture2D(far,coords(farPoint+wind)).rgb,rear);
+ if(mask.b>.001){
+  // Two slow moving scales of cloud over fixed canvas tooth.
+  vec2 p=q+vec2(13.*sin(.14*t+.003*q.x),2.*sin(.26*t+.014*q.x));
+  float safe=texture2D(motion,p/dim).b;
+  c+=mask.b*safe*.77*(textureLod(paintLayer,p/dim,2.).rgb-textureLod(paintLayer,uv,2.).rgb);
+ }
+ // Invert a single water plane. Its apparent depth falls linearly from
+ // the bridge foot towards the frame. Use the bank mask only for occlusion.
+ if(point.y>375.){
+  float foot=mix(475.,443.,second);
+  float slope=.026/(660.-foot);
+  float depth=clamp((660.-point.y)*slope/(1.-eye.y*slope),0.,.026);
+  vec2 water=point-eye*depth;
+  float wet=texture2D(motion,coords(water)).r;
+  float cover=mask.r;
+  // Keep water paint off the bank. Both samples share one continuous
+  // surface, even where its parallax differs from the bank above.
+  if(cover>.001)c=mix(c,flow(water),cover*smoothstep(.0,.72,wet));
+  // The artist signatures and the nearest reeds sit in the frame plane.
+  float edge=smoothstep(mix(554.,536.,second),mix(605.,564.,second),point.y);
+  float foreground=1.-smoothstep(.03,.75,texture2D(motion,coords(point)).r);
+  c=mix(c,paint(point),edge*foreground);
+ }
+ // Independent sheets of the atlas hold reflected pigment and dry paint.
+ // Their projection follows the same depth law as the river under the keel.
+ float z=.026*clamp((660.-point.y)/(660.-mix(475.,443.,second)),0.,1.);
+ vec2 r=point-eye*z;
+ if(r.y>402.){
+  float wave=sin(.39*r.y+.061*r.x-2.6*t)+.61*sin(.83*r.y-.033*r.x+3.1*t);
+  vec2 bend=vec2(2.4*wave,.76*wave)*(.27+smoothstep(430.,645.,r.y));
+  vec2 chop=vec2(0.);
+  for(int i=0;i<14;i++){
+   vec4 hit=impacts[i];
+   if(hit.w<=0.)break;
+   vec2 delta=(r-hit.xy)*vec2(1.,3.85);
+   float dist=length(delta);
+   float crest=dist/hit.w-4.-25.*hit.z;
+   if(abs(crest+5.)<16.){
+    float envelope=(1.-smoothstep(1.,16.,abs(crest+5.)))*(1.-hit.z/2.8);
+    chop+=delta/max(1.,dist)*sin(.54*crest)*envelope*hit.w;
+   }
+  }
+  vec2 shift=chop*vec2(4.,2.6);
+  if(dot(shift,shift)>.01)c=mix(c,flow(r+shift),.86*texture2D(motion,coords(r)).r);
+  bend+=shift*.68;
+  vec4 reflection=texture2D(actors,(r+bend+vec2(0.,260.))/vec2(880.,920.));
+  c=mix(c,reflection.rgb,reflection.a*texture2D(motion,coords(r)).r*(.77+.14*wave));
+ }
+ vec4 ink=texture2D(actors,vec2(r.x,min(r.y,659.5))/vec2(880.,920.));
+ vec2 hullDelta=abs(r-anchors[0].xy);
+ float radius=max(.18,anchors[0].z);
+ bool hull=hullDelta.x<145.*radius+4.&&hullDelta.y<85.*radius+4.;
+ bool ducks=min(distance(r,anchors[1].xy),distance(r,anchors[2].xy))<40.;
+ if((hull||ducks)&&r.x>0.&&r.x<880.&&r.y>1.&&r.y<660.){
+  // Lift actual bristle and knife textures from the painted bank. Move
+  // them in local coordinates so they stay locked to the subjects.
+  vec3 local=anchors[0];
+  for(int i=1;i<3;i++){
+   if(distance(r,anchors[i].xy)<27.)local=anchors[i];
+  }
+  vec2 brushUV=(vec2(425.,428.)+(r-local.xy)*vec2(.83,1.25)/max(.78,local.z))/dim;
+  vec3 broken=textureLod(paintLayer,brushUV,1.).rgb-textureLod(paintLayer,brushUV,4.).rgb;
+  vec2 offset=clamp(vec2(broken.r+.43*broken.g,broken.b-.54*broken.r)*5.5,-1.65,1.65);
+  vec2 size=vec2(880.,920.);
+  vec4 scumble=texture2D(actors,min(r+offset,vec2(880.,659.5))/size);
+  vec4 drag=texture2D(actors,min(r+offset*.62+vec2(1.2,-.45),vec2(880.,659.5))/size);
+  float cover=ink.a*.21+scumble.a*.56+drag.a*.23;
+  if(cover>.001){
+   vec3 pigment=(ink.rgb*ink.a*.21+scumble.rgb*scumble.a*.56+drag.rgb*drag.a*.23)/cover;
+   vec3 tooth=paint(r)-textureLod(paintLayer,coords(r),2.5).rgb;
+   float haze=.085+.19*(1.-smoothstep(432.,574.,r.y));
+   pigment+=clamp(broken*.55,-.125,.125)+tooth*.62;
+   c=mix(c,pigment,cover*(1.-haze));
+  }
+ }
+ gl_FragColor=vec4(c,fade);
+
+}`
+export async function riverScene(T,number,urls,pose){
+ const group=new T.Group()
+ const uniforms={eye:{value:new T.Vector2()},second:{value:number-1},fade:{value:1},t:{value:0}}
+ const passage=typeof document==='undefined'?null:passagePainter(T,number)
+ uniforms.actors={value:passage?.texture}
+ uniforms.impacts={value:passage?.texture.userData.impacts}
+ uniforms.anchors={value:passage?.texture.userData.anchors}
+ const loader=new T.TextureLoader()
+ await Promise.all(['paintLayer','motion','far'].map(async key=>{
+  const tex=await loader.loadAsync(urls?.[key]||'./river'+number+'-'+key+'.webp')
+  tex.flipY=false
+  uniforms[key]={value:tex}
+ }))
+ const mesh=new T.PlaneGeometry(1,1)
+ const layer=new T.Mesh(mesh,new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,
+  depthWrite:false,depthTest:false,transparent:true}))
+ layer.frustumCulled=false
+ group.add(layer)
+ let last,seconds=0
+ function frame(time,x=0,y=0,opacity=1){
+  passage?.update(time)
+  uniforms.t.value=time
+  uniforms.eye.value.set(880*x,-880*y)
+  uniforms.fade.value=opacity
+ }
+ return {group,frame,pause(){last=null},update(plane,now,opacity){
+  const eye=pose(T,plane)
+  const dt=last==null?0:(now-last)/1000
+  last=now
+  seconds+=dt
+  const k=dt===0?1:1-Math.exp(-dt*14)
+  const v=uniforms.eye.value
+  frame(seconds,(1-k)*v.x/880+k*(eye?eye.x/eye.z:0),
+   -(1-k)*v.y/880+k*(eye?eye.y/eye.z:0),opacity)
+ }}
+}

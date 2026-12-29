@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import vm from 'node:vm'
+const src=readFileSync(new URL('../ar/rivers.mjs',import.meta.url),'utf8').split('export async')[0]
+for(const number of [1,2]){
+ const ctx=new Proxy({},{get:(obj,key)=>obj[key]??(()=>{})})
+ const sandbox={Path2D:class{},document:{createElement:()=>({getContext:()=>ctx})},T:{CanvasTexture:class{}},number}
+ const {view,duck,landing,takeoff,when,start,finish,period,update,impacts,cadence,paddle,surface}=vm.runInNewContext(src.replace('return {texture,update}','return {view,duck,landing,takeoff,when,start,finish,period,update,impacts,cadence,paddle,surface}')+';passagePainter(T,number)',sandbox)
+ assert(finish+3.35<period)
+ // Test the actual packed GPU uniforms. A wave centre must stay put
+ // after the moving object leaves the contact point.
+ function hasWave(t,x,y,age){
+  update(t)
+  const found=impacts.some((a,i)=>i%4===0&&impacts[i+3]>0&&Math.hypot(a-x,impacts[i+1]-y,impacts[i+2]-age)<.001)
+  assert(found,'Missing wave at '+[t,x,y,age])
+ }
+ const catchAt=(2*Math.PI*(number===1?11:5)+Math.acos(.25))/cadence
+ for(const side of number===1?[-1]:[-1,1]){
+  const blade=paddle(catchAt,side)
+  assert(Math.abs(blade[2])<1e-9)
+  const xy=surface(view(catchAt),...blade)
+  for(const age of [.04,.65,1.4])hasWave(catchAt+age,...xy,age)
+ }
+ for(const i of [0,1]){
+  for(const at of [landing(i),takeoff(i)+.13]){
+   const d=duck(at,i)
+   for(const age of [.04,.65,1.4])hasWave(at+age,d.x,d.y,age)
+  }
+  update(period-.1)
+  assert(impacts.every(x=>x===0))
+  assert.equal(duck(landing(i),i).alt,0)
+  assert.equal(duck(9,i).reach,0)
+  assert(takeoff(i)>16&&takeoff(i)<(number===1?46:28))
+  assert(duck(takeoff(i)+1,i).alt>25)
+  assert(duck(0,i).x<0||duck(0,i).x>880)
+  assert(duck(period,i).x<0||duck(period,i).x>880)
+  let clearance=Infinity
+  for(let t=start+.1;t<finish;t+=.02){
+   const v=view(t),d=duck(t,i)
+   const x=d.x-v.x,z=(d.y-v.y)/.31
+   const along=x*v.along+z*v.deep,across=z*v.along-x*v.deep
+   const separation=Math.hypot(Math.max(0,Math.abs(along)-v.s*(number===1?99:80)),
+    Math.max(0,Math.abs(across)-v.s*23),Math.max(d.alt-30*v.s,0))
+   clearance=Math.min(separation,clearance)
+  }
+  assert(clearance>25,`Bird ${i} clearance ${clearance}`)
+ }
+ const far=view(when(number===1?9:25))
+ assert(far.x>(number===1?720:120)&&far.x<(number===1?800:262))
+ assert(view(number===1?finish-.1:start+.1).y>800)
+ const speed=t=>{
+  const a=view(t-.05),b=view(t+.05)
+  return Math.hypot(b.x-a.x,b.y-a.y)*10
+ }
+ // Check screen travel including the turn under each bridge, not just y.
+ let prior=speed(start+.15)
+ for(let t=start+.25;t<finish-.1;t+=.1){
+  const v=view(t),next=view(t+.05),now=speed(t)
+  assert.equal(Math.sign(next.y-v.y),number===1?1:-1)
+  assert(Math.hypot(v.along,v.deep)>.99)
+  assert((number===1?now-prior:prior-now)>-.05,`speed reversed at ${t}`)
+  prior=now
+ }
+ if(number===1)for(let t=7;t<=22;t+=.1)assert(speed(t)<3.1)
+ const distant=speed(when(number===1?9:27)),foreground=speed(when(number===1?24:13))
+ assert(distant<11&&foreground<35&&foreground>distant*3)
+ console.log('River',number,'near, distant px/s',foreground.toFixed(1),distant.toFixed(1),'arrival, clearance, heading and monotonic pace passed')
+}

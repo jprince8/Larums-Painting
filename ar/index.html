@@ -36,7 +36,8 @@ function pause(scene){
  scene.playing=false
  scene.request=null
  clearInterval(scene.monitor)
- scene.film.pause()
+ scene.film?.pause()
+ scene.rivers?.pause()
  scene.visit?.pause()
  scene.spray?.clear()
 }
@@ -49,7 +50,7 @@ function release(){
  scene.track?.(null)
  scene.opacity=0
  pause(scene)
- status('Point at either painting')
+ status('Point at a painting')
 }
 function stop(){
  closed=true
@@ -69,6 +70,7 @@ function fail(message){
 }
 function resume(scene){
  if(active?.scene!==scene||!scene.track||document.hidden||closed)return
+ if(scene.rivers){status(null);return}
  const {film,visit}=scene
  const request=scene.request={}
  scene.playing=true
@@ -127,7 +129,7 @@ try{
   import('./corners.mjs?v=gallery1'),import('./timing.mjs?v=two120'),
   import('three'),import('./mindar-image-three.prod.js'),import('./parallax.mjs?v=two120')
  ])
- ar=new MindARThree({container:$('#view'),imageTargetSrc:'./gallery.mind',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
+ ar=new MindARThree({container:$('#view'),imageTargetSrc:'./gallery.mind?v=rivers8',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
  ar.renderer.setClearColor(0,0)
  ar.renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,1440/Math.max(innerWidth,innerHeight)))
  // Fetch the matching artwork on first sight. Retain its paused position
@@ -160,7 +162,7 @@ try{
   })
   return scene
  }
- // Each half of gallery.mind contains the full painting and seven crops.
+ // Each of the first two groups of gallery.mind contains the full painting and seven crops.
  const regions=[[0,0,1],[0,0,.6],[.4,0,.6],[0,.4,.6],[.4,.4,.6],[.2,.2,.6],[0,.4,.5],[.34,.57,.34]]
  for(const evening of [false,true])regions.forEach(([x,y,size],index)=>{
   const anchor=ar.addAnchor(index+(evening?regions.length:0))
@@ -191,14 +193,48 @@ try{
    active.loss=setTimeout(release,350)
   }
  })
+ const details=[[0,0,1],[0,0,.64],[.36,.08,.64],[.18,.36,.64]]
+ for(const side of [0,1])details.forEach(([x,y,size],index)=>{
+  const anchor=ar.addAnchor(16+4*side+index)
+  const plane=new T.Mesh(new T.PlaneGeometry(1/size,.75/size))
+  plane.position.set((.5-x-size/2)/size,(y+size/2-.5)*.75/size,0)
+  plane.visible=false
+  plane.userData.side=side
+  anchor.group.add(plane)
+  anchor.onTargetFound=()=>{
+   if(closed)return
+   const key='river'+(side+1)
+   let scene=scenes.get(key)
+   if(!scene){
+    scene={opacity:0}
+    scenes.set(key,scene)
+    scene.ready=Promise.all([import('./rivers.mjs'),import('./relief.mjs?v=banks1')])
+     .then(([{riverScene},{eyeFromPose}])=>riverScene(T,side+1,null,eyeFromPose))
+     .then(relief=>{
+      if(closed)return
+      scene.rivers=relief
+      scene.track=trackPainting(T,ar,relief)
+     })
+   }
+   if(active?.scene===scene){active.plane=plane;return}
+   release()
+   active={scene,plane}
+   status('Opening River '+(side+1)+'…')
+   scene.ready.then(()=>resume(scene)).catch(()=>{
+    if(active?.scene===scene)fail('Unable to open the painting. Check your connection and try again.')
+   })
+  }
+  anchor.onTargetLost=()=>{if(active?.plane===plane)release()}
+ })
+
  await ar.start()
  if(closed)stop()
- else if(!active)status('Point at either painting')
+ else if(!active)status('Point at a painting')
  if(!closed)ar.renderer.setAnimationLoop(()=>{
   const scene=active?.scene
   // Leave the live camera unobstructed while scanning. A cleared
   // full-screen WebGL surface can composite as black on mobile.
-  if(!active?.plane||!scene.track||document.hidden||scene.film.readyState<2){
+  if(!active?.plane||!scene.track||document.hidden||(scene.film&&scene.film.readyState<2)){
    ar.container.classList.toggle('show-art',false)
    return
   }
@@ -206,8 +242,8 @@ try{
   scene.opacity=Math.min(1,scene.opacity+.05)
   // Some mobile decoders stop delivering video frame callbacks under
   // load. Refresh from the playback clock if the texture falls behind.
-  const frame=Math.floor(film.currentTime*30)
-  if(frame!==scene.frame){scene.frame=frame;texture.needsUpdate=true}
+  const frame=film&&Math.floor(film.currentTime*30)
+  if(film&&frame!==scene.frame){scene.frame=frame;texture.needsUpdate=true}
   const now=performance.now()
   const overlay=scene.track(active.plane,now,scene.opacity)
   if(visit)visit.draw(overlay)
