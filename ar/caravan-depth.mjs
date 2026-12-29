@@ -72,6 +72,9 @@ vec2 horseRay(vec2 p){
 }
 
 const float roadSpeed=120.;
+// The shafts and wheel contacts rise towards the rear. Project the
+// travelling ground along the same axis, in y-down study coordinates.
+float grade(){return .068+.042*look;}
 const float tau=6.283185307;
 vec2 rot(vec2 d,float a){
  return mat2(cos(a),sin(a),-sin(a),cos(a))*d;
@@ -97,6 +100,7 @@ vec3 leg(vec3 under,vec2 p,bool fore,bool nearSide,float cycle,float bob){
  float track=(fore?-65.:-10.)+(nearSide?0.:48.);
  p.x=art.x*1440.-look*mix(root,track,smoothstep(431.,sole-34.,p.y));
  vec2 local=p-shift;
+ local.y-=foot*grade()*smoothstep(hip.y,hip.y+132.,local.y);
  float raise=lift*(fore?36.:31.);
  float kneeY=hip.y+87.-raise*.41;
  float ankY=hip.y+140.-raise;
@@ -123,7 +127,7 @@ vec3 leg(vec3 under,vec2 p,bool fore,bool nearSide,float cycle,float bob){
   ink=mix(ink,cream,.78*smoothstep(541.,564.,q.y)*(1.-smoothstep(604.,631.,q.y)));
  }
  if(!nearSide)ink=ink*vec3(.47,.49,.59);
- vec2 contact=(fore?vec2(876,643):vec2(673,610))+shift+vec2(foot,0);
+ vec2 contact=(fore?vec2(876,643):vec2(673,610))+shift+vec2(foot,foot*grade());
  under*=1.-.56*(1.-lift)*spot(p,contact,vec2(42,11));
  return mix(under,ink,mask);
 }
@@ -200,7 +204,8 @@ vec3 landscape(vec2 p,float t){
  float horizon=510.-sqrt((y-510.)*(y-510.)+96.);
  vec3 skyInk=texture2D(sky,vec2(skyX,horizon/720.)).rgb;
  if(y<378.)return skyInk;
- vec3 road=texture2D(verge,vec2(distanceX/3840.,(p.y-360.)/360.)).rgb;
+ float row=p.y-grade()*(p.x-720.);
+ vec3 road=texture2D(verge,vec2(distanceX/3840.,(row-360.)/464.)).rgb;
  return mix(skyInk,road,smoothstep(378.,570.,y));
 }
 vec3 passing(vec3 under,vec2 p){
@@ -211,7 +216,10 @@ vec3 passing(vec3 under,vec2 p){
  float speed=kind==1.?roadSpeed-60.:roadSpeed;
  float start=kind==0.?1710.:kind==1.?1550.:1708.;
  float base=kind==1.?554.:550.;
- vec2 local=p-vec2(start-speed*age,base);
+ float pathX=start-speed*age;
+ base+=grade()*(pathX-720.);
+ vec2 local=p-vec2(pathX,base);
+ if(kind==1.)local.y-=grade()*local.x*smoothstep(-70.,-8.,local.y);
  if(kind==2.)local.x+=105.*max(0.,age-3.23);
  if(kind==0.)local*=vec2(.96,.92);
  if(abs(local.x)>398.||local.y< -702.||local.y>16.)return under;
@@ -222,9 +230,81 @@ vec3 passing(vec3 under,vec2 p){
  under*=1.-.56*shadow;
  return mix(under,dab.rgb*vec3(.85,.84,.9),dab.a);
 }
+// A single awakening. Light travels over the raised paint on the still
+// before it picks up the moving highlights. Study coordinates are y down.
+uniform sampler2D original;
+uniform vec4 crop;
+uniform float opening, motion;
+float bell(float x){return exp(-x*x);}
+float spark(vec2 d){
+ float r=dot(d,d);
+ return 1.65*exp(-r*.044)+.51*exp(-r*.0028)+.17*exp(-r*.00039)
+  +.8*exp(-d.x*d.x*.0011-d.y*d.y*.53)+.42*exp(-d.y*d.y*.006-d.x*d.x*.74);
+}
+float rimFire(vec2 p,vec2 hub,vec2 radius,float start){
+ vec2 d=(p-hub)/radius;
+ float r=length(d);
+ float turn=acos(clamp(-d.y/max(.001,r),-1.,1.));
+ return bell((time-start-.36*turn-.22*r)/.24)
+        *(.58*bell((r-.97)/.11)+.29*bell(r/.88));
+}
+vec3 awakening(vec2 p,vec3 live){
+ vec2 st=crop.xy+art*crop.zw;
+ vec3 still=texture2D(original,st).rgb;
+ // Start at the amber panel above the wheel. Carry the glow through
+ // the roof line and into the spokes on either side of the hub.
+ vec2 d=p-vec2(419.,338.);
+ float grit=still.r-textureLod(original,st,3.5).r;
+ float start=.36+length(d*vec2(1.,.78))*.0053+.21*grit;
+ float kindle=bell((time-start)/.39);
+ float pane=spot(p,vec2(417,338),vec2(43,54));
+ float fire=bell((time-.48)/.32)*spark(d)+pane*.43*bell((time-.86)/.67);
+ float rims=rimFire(p,vec2(269,419),vec2(68,159),.93)
+           +rimFire(p,vec2(436,514),vec2(65,101),1.18);
+ // A glint runs down the photographed curve of the rein to the bit.
+ float u=clamp((time-1.49)/1.68,0.,1.);
+ float x=587.+446.*u;
+ float y=235.+u*(422.+u*(-471.+u*(510.-370.*u)));
+ vec2 trace=p-vec2(x,y);
+ float thread=smoothstep(1.38,1.62,time)*(1.-smoothstep(3.12,3.42,time));
+ float run=thread*(.66*spark(trace)+.24*spot(trace,vec2(0),vec2(56,13)));
+ float crest=bell((time-2.67-(p.x-850.)*.0034-(330.-p.y)*.002)/.36)
+   *smoothstep(620.,835.,p.x)*(1.-smoothstep(1070.,1200.,p.x));
+ float bridle=bell((time-3.23)/.29)*spark(p-vec2(1035,319));
+ // Release the feet, wheels and ground in one short dissolve. Keep
+ // the lower edge of the light on the retreating, live brushwork.
+ float release=3.36+.11*sin(.008*p.x)+.08*grit+.11*smoothstep(380.,650.,p.y);
+ float wake=smoothstep(release-.14,release+.14,time);
+ vec3 base=mix(still,live,wake);
+ float peak=max(base.r,max(base.g,base.b));
+ float edge=smoothstep(.02,.21,peak);
+ float chalk=smoothstep(.1,.72,peak);
+ float gold=smoothstep(.04,.39,base.r-base.b);
+ float raised=.15*edge+.35*chalk+.33*gold+.34*smoothstep(.02,.2,grit)*(1.-wake);
+ float ground=bell((time-3.87-(595.-p.x)*.00155-.004*(p.y-590.))/.41)
+              *smoothstep(443.,584.,p.y);
+ float skyAge=time-4.4-.0026*abs(p.x-640.)-.002*(360.-p.y);
+ float afterglow=bell((skyAge+.16*sin(p.x*.014+p.y*.021))/.58);
+ float wave=(kindle*.93+rims*1.65+crest*.97)*(1.-wake);
+ vec3 amber=vec3(1.,.64,.24),ivory=vec3(1.,.91,.68);
+ vec3 light=amber*(fire+wave*raised+.07*kindle*edge+ground*raised)
+           +ivory*(run+bridle+.29*chalk*wave+.28*ground*chalk)
+           +vec3(.87,.45,.25)*afterglow*(.025+.39*raised);
+ // Small flecks of lit pastel rise near the travelling light. Each
+ // cell owns one drifting speck, with a fixed birth time and lifetime.
+ vec2 cell=floor(p/vec2(74,81));
+ vec2 hash=fract(sin(vec2(dot(cell,vec2(71.7,19.1)),dot(cell,vec2(8.3,44.9))))*783.43);
+ vec2 seed=(cell+.16+.68*hash)*vec2(74,81);
+ float age=time-.48-.0046*length((seed-vec2(419,338))*vec2(1.,.85))-.64*hash.y;
+ float dust=bell((age-.53)/.31)*smoothstep(.32,.9,hash.x);
+ vec2 delta=p-seed-vec2(-6.*age,12.-24.*age);
+ light+=ivory*dust*(.76*exp(-dot(delta,delta)/4.)+.13*exp(-dot(delta,delta)/44.));
+ float envelope=smoothstep(0.,.23,time)*(1.-smoothstep(5.85,7.,time));
+ return base+(1.-base)*min(light,vec3(.98))*envelope;
+}
 void main(){
  vec2 p=art*extent;
- float t=mod(time,24.),a=t*.261799388;
+ float t=mod(motion,24.),a=t*.261799388;
  float walk=16.*a;
  float bob=3.8*sin(walk*2.-.9)+1.1*sin(walk);
  float road=1.-smoothstep(325.,627.,p.y);
@@ -233,7 +313,7 @@ void main(){
  vec2 v=coachRay(p);
  vec2 h=horseRay(p);
 
- vec3 col=landscape(farP,time);
+ vec3 col=landscape(farP,motion);
  #ifdef FRONTAL
  col=passing(col,p-vec2(look*groundDepth(550.),0.));
  #else
@@ -265,7 +345,7 @@ void main(){
   col=rollingWheel(col,axle,farC,farR,vec2(69,88),23.,7.*a);
   col=rollingWheel(col,axle,nearC,nearR,vec2(57,101),-6.,7.*a);
  }
- // A faint plume escaping under the left lip of the cowl. The opening
+ // A windblown plume escaping under the left lip of the cowl. The opening
  // is high on the canvas, so it trails off to the left before rising.
  // Use the unbounced projection for the plume. Only its first few
  // pixels follow the moving lip. Released smoke drifts in the air.
@@ -273,13 +353,20 @@ void main(){
  plume=mix(v,plume,smoothstep(0.,17.,390.-plume.x));
  if(plume.x<404. && plume.y<75.){
   float d=390.-plume.x;
-  float u=clamp(d/174.,0.,1.);
-  float phase=3.*a-.052*d;
-  float mid=21.-23.*u+(1.+7.*u)*sin(phase)+2.*sin(2.*phase+u);
-  float w=4.+14.*u;
-  float haze=exp(-pow(abs((plume.y-mid)/w),2.))*smoothstep(0.,13.,d)*(1.-smoothstep(.47,1.,u));
-  float pigment=texture2D(sky,vec2(fract((plume.x+time*15.)/1440.),(260.+plume.y*2.)/720.)).r;
-  col+=haze*(.50+.26*cos(phase)+2.6*pigment)*vec3(.115,.108,.107);
+  float u=clamp(d/222.,0.,1.);
+  // Keep the first wisp on the cowl, with expanding curls advected
+  // independently at 24 units per second. No wagon bob in the trail.
+  float phase=4.*a-.044*d;
+  float bend=sin(phase)+.47*sin(phase*2.+4.*u);
+  float mid=21.-11.*smoothstep(0.,.35,u)+(1.2+7.5*u)*bend;
+  float width=4.+14.*u+1.8*sin(phase+.8);
+  float vSmoke=plume.y-mid;
+  float core=bell(vSmoke/width);
+  float drift=bell((vSmoke+6.*sin(phase*1.5)-4.*u)/(width*1.65));
+  float curl=bell((vSmoke-5.*cos(phase*2.5)-5.*u)/(width*.58));
+  float pigment=texture2D(sky,vec2((plume.x+time*24.)/1440.,(316.+plume.y*2.)/720.)).r;
+  float haze=(.59*core+.28*drift+.23*curl)*smoothstep(0.,12.,d)*(1.-smoothstep(.32,1.,u));
+  col+=(1.-col)*haze*(.74+.17*cos(phase)+1.1*pigment)*vec3(.36,.33,.32);
  }
  // Exhaled flecks detach from the moving nose and trail back in the air.
  if(p.x>822. && p.x<1340. && h.y>198. && h.y<420.){
@@ -391,13 +478,14 @@ void main(){
    col=mix(col,leatherPaint,edge*amount);
   }
  }
+ if(opening>.5 && time<7.)col=awakening(p,col);
  gl_FragColor=vec4(col,fade);
 }
 `
 export async function makeCaravan(T,sources){
  const loader=new T.TextureLoader()
  const [paint,sky,masks,atlas,verge]=await Promise.all((sources?[...sources.slice(0,4),sources[5]]:['./caravan-clean.jpg','./caravan-under.jpg','./caravan-mask.png','./caravan-atlas.jpg','./verge.jpg']).map(async url=>{
-  const tex=await loader.loadAsync(sources?url:url+"?v=rig1")
+  const tex=await loader.loadAsync(sources?url:url+(url.includes("verge")?"?v=dusk1":"?v=rig1"))
   tex.flipY=false
   return {value:tex}
  }))
@@ -405,6 +493,20 @@ export async function makeCaravan(T,sources){
  const group=new T.Group()
  const pass=roadside(T,await new T.ImageLoader().loadAsync(sources?sources[4]:'./roadside.png'))
  const uniforms={look:{value:0},passInk:{value:pass.texture},paint,sky,masks,atlas,verge,time:{value:0},fade:{value:1},eye:{value:new T.Vector3(0,0,1.1)}}
+ // Use the same still that the viewer saw before pressing play.
+ const frame=sources && document.querySelector('#painting img')
+ const enable=!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches && (!sources||frame||sources[6])
+ let original=paint.value
+ if(enable){
+  if(frame){
+   await frame.decode()
+   original=await loader.loadAsync(frame.currentSrc||frame.src)
+   original.needsUpdate=true
+  }else original=await loader.loadAsync(sources?sources[6]:'./caravan.jpg')
+  original.flipY=false
+ }
+ Object.assign(uniforms,{original:{value:original},opening:{value:enable?1:0},motion:{value:0},
+  crop:{value:frame?new T.Vector4(200/2400,180/1360,2000/2400,1000/1360):new T.Vector4(0,0,1,1)}})
  const rig=makeReins()
  Object.assign(uniforms,{ropes:{value:null},ends:{value:new T.Vector4()},driver:{value:new T.Vector4()}})
  const material=new T.ShaderMaterial({uniforms,defines:sources?{FRONTAL:1}:{},side:T.DoubleSide,forceSinglePass:true,depthTest:false,transparent:true,depthWrite:false,fragmentShader,
@@ -413,7 +515,11 @@ export async function makeCaravan(T,sources){
  const mesh=new T.Mesh(new T.PlaneGeometry(1,1),material)
  mesh.onBeforeRender=()=>{
   pass.update(uniforms.time.value)
-  const {data,ends,driver}=rig(uniforms.time.value)
+  const elapsed=uniforms.time.value
+  const ramp=Math.max(0,elapsed-3.22)
+  const motion=uniforms.opening.value&&ramp<.76?3.6+ramp*ramp/1.52:elapsed
+  uniforms.motion.value=motion
+  const {data,ends,driver}=rig(motion)
   uniforms.ropes.value=data
   uniforms.ends.value.fromArray(ends)
   uniforms.driver.value.fromArray(driver)
@@ -431,7 +537,8 @@ export async function makeCaravan(T,sources){
   }
   const eye=uniforms.eye.value
   // Signed viewing angle in the artwork frame, independent of crop size.
-  uniforms.look.value=Math.tanh(2.75*eye.x/eye.z)
+  const reveal=uniforms.opening.value?Math.max(0,Math.min(1,(uniforms.time.value-3.47)/1.92)):1
+  uniforms.look.value=Math.tanh(2.75*eye.x/eye.z)*reveal*reveal*(3-2*reveal)
   last=now
   uniforms.fade.value=opacity
  }}
