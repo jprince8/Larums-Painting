@@ -86,7 +86,8 @@ void main(){
  float crown=1.-mix(smoothstep(245.,269.,p.y),
                     smoothstep(225.-17.*pine,236.-20.*pine,p.y),smoothstep(458.,544.,p.x));
  #ifdef TREES
- float edge=smoothstep(149.,215.,p.x)*(1.-smoothstep(626.,685.,p.x));
+ float edge=smoothstep(149.,215.,p.x)*(1.-smoothstep(686.,733.,p.x));
+ crown=max(crown,smoothstep(555.,605.,p.x)*(1.-smoothstep(246.,264.,p.y)));
  // Average subpixel twigs before keying them against the sky. Otherwise
  // a slight pan can flip a single sample from opaque to transparent.
  vec2 dx=.25*dFdx(st),dy=.25*dFdy(st);
@@ -220,8 +221,9 @@ function valley(root,uniforms,[hidden,banks,landscape]){
  // occlude the extended valley plate, including through gaps in the leaves.
  for(const left of [true,false]){
   const box=left?[-bankMargin,0,.43+bankMargin,1]:[.35,0,.65+bankMargin,1]
-  mesh(root,left?'West birches':'East birches',box,120,100,
+  const bank=mesh(root,left?'West birches':'East birches',box,120,100,
    (u,v)=>birchDepth(u,v,left),field,{RIVER:1,TREES:1,EAST:!left})
+  bank.layers.set(1)
  }
 }
 // Sample the travelling crest in water.frag at each moving hull. The
@@ -335,5 +337,5 @@ export async function makeRelief(evening,texture){
   animate?.(t)
   whale?.(t,now)
  }
- return {group,update}
+ return {group,update,eye}
 }

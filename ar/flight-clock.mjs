@@ -21,5 +21,5 @@ export function flightClock({entry,leadIn,duration,soundEnd}){
   while(visits.length&&visits[0].age>=soundEnd)visits.shift()
   return dt
  }
- return {pause,resume,advance,visits}
+ return {pause,resume,advance,visits,get elapsed(){return elapsed}}
 }

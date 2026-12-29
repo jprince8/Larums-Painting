@@ -1,3 +1,4 @@
+import {launchPoint} from './woodland.mjs'
 import * as T from 'three';
 import {leave,travel,perch,off,beat} from './visit.mjs';
 const {PI,sin,cos,exp,max,min}=Math;
@@ -206,17 +207,17 @@ function makeRobin(oils){
  return {body,head,tail,legs,eyes,wings,invBody};
 }
 
-function animate(b,u){
+function animate(b,u,wood){
  const a=u-perch,h=u-off;
  const progress=smooth(u,leave,perch);
  const q=Math.max(0,Math.min(1,(u-leave)/travel));
  const brake=smooth(q,.70,.99),launch=smooth(h,-.06,.10);
- const beating=smooth(q,0,.037)*(1-smooth(a,.015,.19))+launch;
- const phase=beat(u);
+ const beating=wood?wood.wings:smooth(q,0,.037)*(1-smooth(a,.015,.19))+launch;
+ const phase=wood?wood.phase:beat(u);
  const hop=smooth(a,2.26,2.49),bounce=4*hop*(1-hop);
  const crouch=bell(a,.062,.075)*8+bell(a,2.237,.049)*5+bell(a,2.52,.06)*6+bell(h,-.09,.092)*10;
  const yaw=-.12-2.63*smooth(q,.62,.97)+1.07*smooth(h,-.17,.065);
- const swing=smooth(q,.05,.22)*(1-brake);
+ const swing=wood?beating:smooth(q,.05,.22)*(1-brake);
  const bank=.31*sin(q*PI*2)*swing;
  const nod=-.21*bell(a,.10,.1)-.25*bell(a,1.74,.12)+.12*bell(a,3.07,.16)-.22*bell(h,-.1,.1);
  const lean=.023*sin(4*a)-crouch*.013;
@@ -226,7 +227,7 @@ function animate(b,u){
  b.body.rotation.set(bank,yaw,.03+lean-.21*swing+.22*bell(q,.88,.09)+.22*launch,'YZX');
  b.body.position.y=.87*sin(7*a)*(1-beating);
  b.head.position.set(22+9*swing,35-20*swing+nod*13,0);
- const look=.91*(smooth(a,.51,.60)-smooth(a,1.18,1.26))-.29*(smooth(a,1.56,1.64)-smooth(a,2.08,2.17))
+ const look=wood ? .35*sin(wood.phase*.81)*(1-beating)*(1-smooth(wood.phase,36,37)) : .91*(smooth(a,.51,.60)-smooth(a,1.18,1.26))-.29*(smooth(a,1.56,1.64)-smooth(a,2.08,2.17))
   +.94*(smooth(a,2.82,2.92)-smooth(a,3.49,3.58))+.55*(smooth(a,4.33,4.45)-launch);
  b.head.rotation.set(.17*bell(a,.84,.25)-.15*bell(a,3.2,.25),look,nod+.026*sin(9*a)-lean,'YZX');
  for(const eye of b.eyes)eye.scale.y=1-.96*(bell(a,1.33,.027)+bell(a,3.74,.032));
@@ -240,7 +241,7 @@ function animate(b,u){
   shoulder.rotation.set(-side*(.28+.98*lift),-side*(.18+.35*recovery+.42*(1-beating)),.14*lift,'YXZ');
   hand.rotation.set(-side*(.98*sin(phase-.74)-.98*lift-.37*recovery),-side*.92*recovery,0,'YXZ');
  }
- const feet=smooth(q,.81,.97)*(1-smooth(h,.01,.13));
+ const feet=wood?1-beating:Math.max(1-smooth(q,0,.075),smooth(q,.81,.97)*(1-smooth(h,.01,.13)));
  b.legs.forEach((leg,i)=>{
   const s=i?1:-1;
   leg.visible=feet>.05;
@@ -272,18 +273,28 @@ export function closeRobin(renderer,oils,opening,eye){
  const shadowScene=new T.Scene()
  shadowScene.add(contact)
  const project=new T.Matrix4(),model=new T.Matrix4(),origin=V(),viewer=V()
- return u=>{
-  const {x,y,q,shadow}=animate(b,Math.max(u,leave))
+ return (u,wood)=>{
+  const {x,y,q,shadow}=animate(b,u,wood)
   viewer.copy(eye).multiplyScalar(900)
   // Hold the feet on the lower rail. The bird starts deep in the wood,
   // brakes as it lands, then launches up and across the viewer's eye.
   const size=1.24
   const h=Math.max(0,u-off),approach=Math.pow(h/.52,1.55)
-  const arrival=.12+.21*q+.67*smooth(q,.46,1)
-  const z=viewer.z*(1-1/arrival)+13
-  const factor=1-z/viewer.z
+  const factor=1-13/viewer.z
   origin.set(x-450,300-y+57*(size-1)*q,0)
   origin.sub(viewer).multiplyScalar(factor).add(viewer)
+  // The perch is a point on the live birch surface. Keep both feet
+  // there until the first wing stroke, then ease into the approach.
+  const lift=smooth(q,0,.45)
+  const small=.118
+  const scale=small+(size-small)*(.21*q+.79*smooth(q,.46,1))
+  const twig=V().fromArray(wood?wood.pos:launchPoint)
+  twig.y+=57*small
+  if(!wood){
+   twig.x+=x-166
+   twig.y+=361-y
+  }
+  origin.lerp(twig,1-lift)
   origin.lerp(viewer,approach)
   origin.x-=70*h+520*h*h
   origin.y+=355*h+360*h*h+1090*h*h*h
@@ -293,10 +304,10 @@ export function closeRobin(renderer,oils,opening,eye){
   }
   // Keep the local skeleton coordinates and normals used by the painted
   // feather shaders. Perspective comes from the real eye, including roll.
-  camera.position.subVectors(viewer,origin).multiplyScalar(1/size)
+  camera.position.subVectors(viewer,origin).multiplyScalar(1/scale)
   camera.lookAt(0,0,0)
   camera.updateMatrixWorld()
-  model.makeScale(size,size,size).setPosition(origin)
+  model.makeScale(scale,scale,scale).setPosition(origin)
   project.set(viewer.z/900,0,-viewer.x/900,0,
               0,viewer.z/600,-viewer.y/600,0,
               0,0,0,0, 0,0,-1,viewer.z)

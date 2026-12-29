@@ -6,8 +6,8 @@ import * as T from 'three';
 const route=[
  [-165,223,165,0],[-48,238,152,0],[81,234,141,0],
  [225,229,133,0],[378,227,129,-.04],[505,228,133,-.12],
- [592,231,144,-.22],[639,232,161,-.30],[657,237,182,-.32],
- [646,251,205,-.29],[611,275,227,-.22],[555,294,247,-.15],
+ [566,223,144,-.22],[604,222,161,-.30],[627,232,182,-.32],
+ [618,248,205,-.29],[593,275,227,-.22],[555,294,247,-.15],
  [497,311,265,-.08],[439,324,279,-.035],[368,331,289,0],
  [301,341,295,0],[243,350,298,0],[201,357,299,0],
  [179,357,299,0],[172,357,299,0]
@@ -38,19 +38,19 @@ function skyline(x){
  return T.MathUtils.lerp(h,k,(x-a)/(b-a));
 }
 
-export function flight(renderer,oilMap,opening,eye,river){
+export function flight(renderer,oilMap,opening,eye){
  const camera=new T.PerspectiveCamera(2*Math.atan(300/820)*180/Math.PI,1.5,.15,2400);
  camera.position.y=3.6;
  const stage=new T.Scene(),car=new T.Group();
  stage.add(car);
- // Read the live painting directly. Copying the camera framebuffer
- // during the flypast forces a GPU synchronisation on mobile renderers.
+ // The foreground birches are rendered over this pass. The ridge
+ // accounts only for the low stand on the descent into the meadow.
  const returning={value:false};
  const ridge=new T.DataTexture(Float32Array.from({length:900},(_,x)=>skyline(x)),900,1,T.RedFormat,T.FloatType);
  ridge.needsUpdate=true;
  const localFromWorld=new T.Matrix4();
  const paint=new T.ShaderMaterial({
-  uniforms:{river:{value:river},returning,localFromWorld:{value:localFromWorld},oils:{value:oilMap},
+  uniforms:{returning,localFromWorld:{value:localFromWorld},oils:{value:oilMap},
    opening:{value:opening},eye:{value:eye},ridge:{value:ridge}},
   vertexShader:`varying vec4 clip; varying vec3 n,modelPoint; varying vec2 aperture;
    uniform mat4 localFromWorld,opening;
@@ -66,30 +66,16 @@ export function flight(renderer,oilMap,opening,eye,river){
     gl_Position=opening*vec4(aperture,0.,1.);
     gl_Position.z=gl_Position.w*clip.w/500.;
    }`,
-  fragmentShader:`uniform sampler2D river,ridge,oils;
+  fragmentShader:`uniform sampler2D ridge,oils;
    varying vec2 aperture;
    uniform bool returning;
    varying vec4 clip; varying vec3 n,modelPoint;
    void main(){
     vec2 uv=.5+.5*clip.xy/clip.w;
     if(max(abs(aperture.x),abs(aperture.y))>.5)discard;
-    vec3 bg=texture2D(river,uv).rgb;
     float x=uv.x*900.,y=(1.-uv.y)*600.;
     float tooth=texture2D(oils,uv*vec2(.7,.9)).r-.5;
-    if(returning && x<622.){
-     // Follow the ragged west edge of the firs against the mountain.
-     float edge=550.-.34*(y-270.)+tooth*5.;
-     if(x>edge+12. || (x>edge-5. && bg.b<.39))discard;
-     // The snow shows through the birch tips. Keep it behind the car.
-     bool snow=x>407. && x<474. && y<326. && bg.b>.53 && bg.b>bg.r-.035;
-     if(!snow && y>=texture2D(ridge,vec2(uv.x,.5)).r+tooth*1.6)discard;
-    }else if(returning || x<539. || x>635.){
-     // Outbound, the car passes in front of both firs.
-     // Blue sky between warm leaves. Keep the pale bark opaque too.
-     if(bg.b<.49 || bg.b-bg.r<.048 ||
-        abs(x-43.)<16. || abs(x-120.)<27. ||
-        abs(x-734.)<26. || abs(x-834.)<18.) discard;
-    }
+    if(returning && y>=texture2D(ridge,vec2(uv.x,.5)).r+tooth*1.6)discard;
     float wash=.16+.15*smoothstep(135.,300.,clip.w);
     vec3 ink=vec3(.208,.181,.202)+.026*floor(1.7*normalize(n).y+tooth)+.04*tooth;
     vec2 uvPaint=.25+vec2(modelPoint.x*.057+.011*modelPoint.z,modelPoint.y*.107+.014*modelPoint.z);
@@ -97,7 +83,7 @@ export function flight(renderer,oilMap,opening,eye,river){
     ink=mix(ink,oil,.38);
     // Outbound haze is sky light. Sampling the fir through the body
     // would make the silhouette look translucent at the crossing.
-    vec3 haze=returning?bg:vec3(.67,.76,.81);
+    vec3 haze=vec3(.67,.76,.81);
     gl_FragColor=vec4(mix(ink,haze,wash),1.);
    }`
  });

@@ -1,16 +1,16 @@
 import * as T from 'three'
-import {flightClock} from './flight-clock.mjs?v=minute1'
-import {flight,entry,leadIn,duration} from './flight.mjs?v=gallery1'
-import {flightSounds,soundEnd} from './flight-sounds.mjs?v=gallery1'
-import {closeRobin} from './robin.mjs'
-import {touchdown} from './visit.mjs'
-import {eyeFromPose,reference} from './relief.mjs?v=banks1'
+import {flightClock} from './flight-clock.mjs?v=branch1'
+import {flight,entry,leadIn,duration} from './flight.mjs?v=branch1'
+import {flightSounds,soundEnd} from './flight-sounds.mjs?v=branch1'
+import {closeRobin} from './robin.mjs?v=branch1'
+import {touchdown,leave,end} from './visit.mjs'
+import {woodlandPose} from './woodland.mjs'
 
 // One clock for the flypast, propeller, landing and robin. The river film
 // loops independently and may wrap while the visit is in progress.
-export function encounter(ar,river){
+export function encounter(ar,eye){
  const {renderer}=ar
- const opening=new T.Matrix4(),eye=new T.Vector3(0,0,reference)
+ const opening=new T.Matrix4()
  const oils=new T.TextureLoader().load(new URL('./impasto.webp',import.meta.url).href)
  let car,bird,audio
  const sources=new Set()
@@ -55,28 +55,41 @@ export function encounter(ar,river){
    visit.next+=buffer.duration
   }
  }
- function draw(now,overlay,plane){
-  if(!overlay)return
-  const dt=clock.advance(now)
-  if(dt===null||!visits.length)return
-  for(const visit of visits)sound(visit)
-  const {age}=visits[0]
-  const pose=eyeFromPose(T,plane)
-  if(pose)eye.lerp(pose,dt===0?1:1-Math.exp(-dt/.11))
-  opening.multiplyMatrices(ar.camera.projectionMatrix,overlay.matrix)
-  if(age<entry||age>=33&&age<touchdown)return
-  const clear=renderer.autoClear
-  renderer.autoClear=false
+ function draw(now,overlay){
+  const {camera,scene}=ar
+  if(!overlay||clock.advance(now)===null){renderer.render(scene,camera);return}
+  const visit=visits[0]
+  if(visit)sound(visit)
+  const age=visit?.age
+  const flying=age>=entry&&age<33
+  const u=age-touchdown
+  const woodland=woodlandPose(clock.elapsed)
+  const near=u>=leave&&u<end
+  opening.multiplyMatrices(camera.projectionMatrix,overlay.matrix)
+  const clear=renderer.autoClear,mask=camera.layers.mask
   try{
-   renderer.clearDepth()
-   if(age<33){
-    car??=flight(renderer,oils,opening,eye,river)
+   // Normal frames draw the whole painting together. During the flight
+   // the car sits between the valley and the same live birch meshes.
+   camera.layers.set(0)
+   if(!flying)camera.layers.enable(1)
+   renderer.render(scene,camera)
+   renderer.autoClear=false
+   if(flying){
+    renderer.clearDepth()
+    car??=flight(renderer,oils,opening,eye)
     car(age)
-   }else{
-    bird??=closeRobin(renderer,oils,opening,eye)
-    bird(age-touchdown)
+    camera.layers.set(1)
+    renderer.render(scene,camera)
    }
-  }finally{renderer.autoClear=clear}
+   if(woodland||near){
+    renderer.clearDepth()
+    bird??=closeRobin(renderer,oils,opening,eye)
+    bird(near?u:leave,near?null:woodland)
+   }
+  }finally{
+   camera.layers.mask=mask
+   renderer.autoClear=clear
+  }
  }
  return {draw,resume,pause,soundBlocked:()=>audio?.state==='suspended',dispose(){pause();audio?.close().catch(()=>{})}}
 }

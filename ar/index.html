@@ -89,7 +89,7 @@ try{
  if(!navigator.mediaDevices?.getUserMedia)throw Error('Open this link in Safari or Chrome to use the camera.')
  const [{trackPainting},{breachAge},T,{MindARThree},{makeRelief}]=await Promise.all([
   import('./corners.mjs?v=gallery1'),import('./timing.mjs?v=minute1'),
-  import('three'),import('./mindar-image-three.prod.js'),import('./parallax.mjs?v=minute1')
+  import('three'),import('./mindar-image-three.prod.js'),import('./parallax.mjs?v=branch1')
  ])
  ar=new MindARThree({container:$('#view'),imageTargetSrc:'./gallery.mind',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
  ar.renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,1440/Math.max(innerWidth,innerHeight)))
@@ -100,17 +100,17 @@ try{
   const film=document.createElement('video')
   film.loop=film.playsInline=true
   film.preload='auto'
-  film.src=evening?'./ocean.mp4?v=minute1':'./river.mp4'
+  film.src=evening?'./ocean.mp4?v=minute1':'./river.mp4?v=branch1'
   const texture=new T.VideoTexture(film)
   texture.colorSpace=T.SRGBColorSpace
   const scene={film,texture,opacity:0}
   scenes.set(evening,scene)
   scene.ready=Promise.all([makeRelief(evening,texture),
-   evening?import('./spill.mjs'):import('./encounter.mjs?v=gallery1')
+   evening?import('./spill.mjs'):import('./encounter.mjs?v=branch1')
   ]).then(([relief,effect])=>{
    if(closed)return
    if(evening)scene.spray=effect.arSpray()
-   else scene.visit=effect.encounter(ar,texture)
+   else scene.visit=effect.encounter(ar,relief.eye)
    scene.track=trackPainting(T,ar,relief)
   })
   return scene
@@ -154,8 +154,8 @@ try{
   }
   const now=performance.now()
   const overlay=scene.track(active.plane,now,scene.opacity)
-  ar.renderer.render(ar.scene,ar.camera)
-  visit?.draw(now,overlay,active.plane)
+  if(visit)visit.draw(now,overlay)
+  else ar.renderer.render(ar.scene,ar.camera)
   if(spray)spray.update(breachAge(film.currentTime),overlay?.visible&&((u,v)=>{
    const point=new T.Vector3(u-.5,.5-v,0).applyMatrix4(overlay.matrix).project(ar.camera)
    return [(1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2]
