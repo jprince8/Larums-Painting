@@ -241,7 +241,7 @@ try{
    if(!scene){
     scene={opacity:0,last:null}
     scenes.set('caravan',scene)
-    scene.ready=import('./caravan-depth.mjs?v=jaw1').then(m=>m.makeCaravan(T)).then(relief=>{
+    scene.ready=import('./caravan-depth.mjs?v=path1').then(m=>m.makeCaravan(T)).then(relief=>{
      if(closed)return
      scene.clock=relief.uniforms.time
      scene.track=trackPainting(T,ar,relief)

@@ -81,8 +81,8 @@ vec2 rot(vec2 d,float a){
  return mat2(cos(a),sin(a),-sin(a),cos(a))*d;
 }
 float signal(float t){
- return gesture(t,3.8,.24,.04,.33)+.73*gesture(t,4.29,.17,.04,.38)
-       +.86*gesture(t,16.2,.29,.08,.38)+.74*gesture(t,16.8,.21,.03,.35);
+ return gesture(t,3.8,.17,.035,.26)+.73*gesture(t,4.29,.14,.04,.31)
+       +1.08*gesture(t,16.2,.18,.055,.28)+.91*gesture(t,16.72,.14,.03,.32);
 }
 // Four beats per walk. The lower leg flexes behind the knee on the
 // forward swing. The hock of a hind leg folds in the opposite direction.
@@ -244,8 +244,19 @@ vec3 passing(vec3 under,vec2 p){
  float start=kind==0.?1710.:kind==1.?1550.:1708.;
  float base=kind==0.?602.:kind==1.?554.:550.;
  float pathX=start-speed*age;
- base+=grade()*(pathX-720.);
+ float advance=grade()*(pathX-720.);
+ base+=advance;
+ // Project about the ground contact. The team overtakes each subject
+ // so it recedes towards the left, following the incline of the road.
+ float size=1.+.00078*advance;
+ // Road disparity at the feet, held rigid up the figure and trunk.
+ float contact=mix(base,p.y,smoothstep(-42.,-5.,p.y-base));
+ p.x-=look*groundDepth(contact);
  vec2 local=p-vec2(pathX,base);
+ if(kind==2.)local.y-=grade()*local.x*(1.-smoothstep(3.23,4.7,age));
+ float planted=kind==1.?smoothstep(-58.,-9.,local.y):0.;
+ // Keep the planted boot travelling exactly at road speed.
+ local/=vec2(mix(size,1.,planted),size);
  if(kind==1.)local.y-=grade()*local.x*smoothstep(-70.,-8.,local.y);
  if(kind==2.)local.x+=105.*max(0.,age-3.23);
  // Seat the root flare on the inclined verge. Only grade the foot
@@ -342,6 +353,30 @@ vec3 awakening(vec2 p,vec3 live){
  float envelope=smoothstep(0.,.23,time)*(1.-smoothstep(5.85,7.,time));
  return base+(1.-base)*min(light,vec3(.98))*envelope;
 }
+vec3 drawRein(vec3 col,vec2 leather,int i){
+ if(leather.x>555. && leather.x<1060. && leather.y>170. && leather.y<470.){
+  vec2 span=i==0?ends.xy:ends.zw;
+  float u=(leather.x-span.x)/(span.y-span.x);
+  if(u<=0. || u>=1.)return col;
+  float f=u*64.;
+  int index=min(63,int(f));
+  vec4 state=mix(ropes[index],ropes[index+1],fract(f));
+  vec2 sampleAt=i==0?state.xy:state.zw;
+  float d=leather.y-sampleAt.x;
+  if(abs(d)>5.)return col;
+  vec3 grain=texture2D(atlas,uv(vec2(866.+443.*sampleAt.y,326.+d))).rgb;
+  float edge=1.-smoothstep(.58,2.12,abs(d));
+  float light=.64+.48*grain.r;
+  vec3 leatherPaint=mix(grain,vec3(.49,.345,.235)*light,.43);
+  float amount=i==0?.98:.75;
+  float ripple=time-(i==0?1.60:2.11)-1.25*u;
+  float gleam=opening*bell(ripple/.19);
+  leatherPaint+=gleam*vec3(.9,.61,.25);
+  col=mix(col,leatherPaint,edge*amount);
+  col+=vec3(.17,.09,.035)*gleam*bell(d/3.5);
+ }
+ return col;
+}
 void main(){
  vec2 p=art*extent;
  float t=mod(motion,24.),a=t*.261799388;
@@ -355,9 +390,9 @@ void main(){
 
  vec3 col=landscape(farP,motion);
  #ifdef FRONTAL
- col=passing(col,p-vec2(look*groundDepth(550.),0.));
+ col=passing(col,p);
  #else
- col=passing(col,p-vec2(look*groundDepth(550.),0.));
+ col=passing(col,p);
  #endif
  // Shade the same moving road beneath the horse and wagon.
  if(p.y>475.){
@@ -408,6 +443,9 @@ void main(){
   float haze=(.59*core+.28*drift+.23*curl)*smoothstep(0.,12.,d)*(1.-smoothstep(.32,1.,u));
   col+=(1.-col)*haze*(.74+.17*cos(phase)+1.1*pigment)*vec3(.36,.33,.32);
  }
+ // The off-side strap disappears behind the neck and can reappear below the jaw.
+ vec2 leather=vec2(planeX(p.x,vec2(587,4),vec2(1033,-120)),p.y);
+ col=drawRein(col,vec2(planeX(p.x,vec2(647,2),vec2(1031,-94)),p.y),1);
  // Exhaled flecks detach from the moving nose and trail back in the air.
  if(p.x>822. && p.x<1340. && h.y>198. && h.y<420.){
   for(int i=0;i<3;i++){
@@ -491,31 +529,7 @@ void main(){
    col=leg(col,h,true,true,t/1.5,bob);
   }
  }
- // Project from the seat plane towards the bit in the tracked view.
- vec2 leather=vec2(planeX(p.x,vec2(587,4),vec2(1033,-120)),p.y);
- if(leather.x>555. && leather.x<1060. && leather.y>170. && leather.y<470.){
-  for(int i=1;i>=0;i--){
-   vec2 span=i==0?ends.xy:ends.zw;
-   float u=(leather.x-span.x)/(span.y-span.x);
-   if(u<=0. || u>=1.)continue;
-   float f=u*64.;
-   int index=min(63,int(f));
-   vec4 state=mix(ropes[index],ropes[index+1],fract(f));
-   vec2 sampleAt=i==0?state.xy:state.zw;
-   float d=leather.y-sampleAt.x;
-   if(abs(d)>5.)continue;
-   vec3 grain=texture2D(atlas,uv(vec2(866.+443.*sampleAt.y,326.+d))).rgb;
-   float edge=1.-smoothstep(.58,2.12,abs(d));
-   float light=.64+.48*grain.r;
-   vec3 leatherPaint=mix(grain,vec3(.49,.345,.235)*light,.43);
-   float amount=i==0?.98:.75;
-   float ripple=time-(i==0?1.60:2.11)-1.25*u;
-   float gleam=opening*bell(ripple/.19);
-   leatherPaint+=gleam*vec3(.9,.61,.25);
-   col=mix(col,leatherPaint,edge*amount);
-   col+=vec3(.17,.09,.035)*gleam*bell(d/3.5);
-  }
- }
+ col=drawRein(col,leather,0);
  if(opening>.5 && time<7.)col=awakening(p,col);
  gl_FragColor=vec4(col,fade);
 }
@@ -593,8 +607,8 @@ function pulse(t,start,rise,hold,fall){
  return ease(s/rise)*(1-ease((s-rise-hold)/fall))
 }
 function tug(t){
- return pulse(t,3.8,.24,.04,.33)+.73*pulse(t,4.29,.17,.04,.38)
-    +.86*pulse(t,16.2,.29,.08,.38)+.74*pulse(t,16.8,.21,.03,.35)
+ return pulse(t,3.8,.17,.035,.26)+.73*pulse(t,4.29,.14,.04,.31)
+    +1.08*pulse(t,16.2,.18,.055,.28)+.91*pulse(t,16.72,.14,.03,.32)
 }
 // Integral of smoothstep velocity. No relative slip between road,
 // hooves and wheels. At seven seconds the clocks agree exactly.
@@ -650,7 +664,7 @@ function cord(length,gravity){
    px[i]=x[i];py[i]=y[i]
    x[i]+=vx;y[i]+=vy+gravity/(hz*hz)
   }
-  for(let k=0;k<18;k++)for(let j=0;j<links;j++){
+  for(let k=0;k<36;k++)for(let j=0;j<links;j++){
    const i=k%2?links-1-j:j
    const dx=x[i+1]-x[i],dy=y[i+1]-y[i]
    const s=(1-rest/Math.sqrt(dx*dx+dy*dy))*(i===0||i===links-1?1:.5)
