@@ -63,9 +63,9 @@ function passagePainter(T,number){
  // Integrate projected travel in apparent boat lengths, not equal times
  // between bends. The same distance takes more time when the boat is small.
  // A constant speed in scaled picture space prevents acceleration at the pier.
- const start=second?5.7:-.7, period=second?54:76
+ const start=second?5.7:-.7, period=second?84:76
  const travel=[start],step=1/32
- const speed=s=>29*s**.74*(second?1:.32+.68*ease((s-.18)/.47))
+ const speed=s=>29*s**.74*(second?(1+2*ease((s-.48)/.44))/3:.32+.68*ease((s-.18)/.47))
  let prev=sampleRoute(6)
  for(let i=1;i<=24/step;i++){
   const next=sampleRoute(6+i*step)
@@ -87,7 +87,7 @@ function passagePainter(T,number){
   return sampleRoute(6+step*(lo+sat((t-travel[lo])/(travel[hi]-travel[lo]))))
  }
  const landing=i=>5.25+.95*i
- const takeoff=i=>when(second?13.05+.42*i:17.72-.57*i)
+ const takeoff=i=>when(second?13.05+.42*i:17.72-.57*i)-1.35
  function view(t){
   const [x,y,s]=station(t),a=station(t-.06),b=station(t+.06)
   const dy=(b[1]-a[1])/.31,dx=b[0]-a[0],len=Math.hypot(dx,dy)||1
@@ -218,23 +218,34 @@ function passagePainter(T,number){
  }
  // Mallards. The shoulder and the hand articulate with a phase delay as
  // in minute/birds.js, grouped into a single painted fan.
+ // Two gentle circuits on the longer wait, a single turn on the short one.
+ // Keep the launch point fixed as the boat approaches.
+ const stepTime=.235, steps=7, runTime=steps*stepTime
  function duck(t,index){
   const dir=second?1:-1
   const land=landing(index),rise=takeoff(index)
-  const a=(t-land)*.77,b=(t-rise)*.77
-  const approach=max(0,-a),depart=max(0,b)
+  const a=(t-land)*.77,b=t-rise
+  const approach=max(0,-a),run=min(runTime,max(0,b)),flight=max(0,b-runTime)
   const s=(index?.94:1.085)*(second?.97:1)
   const glide=49*min(0,a)+41*(1-Math.exp(-max(0,a)*1.18))
-  const swim=(second?48:72)*sat((t-land)/(rise-land))
-  const x=(second?238:604)+dir*(glide+swim-index*51-approach**2*57+depart*45+depart**2*69)
-  const y=(second?557:589)-index*21+4*sin(.58*a+index)+2*sin(.8*t)*.21
-  const alt=approach*25+approach**2*24+depart*11+depart**2*33
+  const wait=sat((t-land)/(rise-land))
+  const phase=PI*2*(second?1:2)*wait
+  const turn=phase+(index?.62:-.32)*sin(phase)
+  const swim=(second?48:72)*wait+(second?20:39)*sin(turn)
+  const curve=(index?-1:1)*(second?5:7)*(1-cos(turn))
+  const kick=run/stepTime
+  const chase=9*run+18*run*run+(9+36*runTime)*flight+14*flight*flight
+  const x=(second?238:604)+dir*(glide+swim-index*51-approach**2*57+chase)
+  const y=(second?557:589)-index*21+curve+2.5*sin(.58*a+index)+.4*sin(.8*t)-3*run
+  const alt=approach*25+approach**2*24+run*2.6+1.65*sin(PI*kick)**2+flight*17+flight**2*11
+  const facing=1-2*ease((.03-cos(turn))/.68)
+  const dip=ease((a-1)/2)*ease(-b/2)*max(0,sin(1.16*t+index*2))**10
   const reach=1-ease((a+.12)/.56)+ease((b+.29)/.45)
   const beat=(t+index*.23)*PI*2*3.55
-  return {x,y,alt,s,dir,beat,reach,a,b,index}
+  return {x,y,alt,s,dir,beat,reach,a,b,index,facing,dip,kick}
  }
  function mallard(d,mirror){
-  const {x,y,alt,s,dir,beat,reach,a,b,index}=d
+  const {x,y,alt,s,dir,beat,reach,a,b,index,facing,dip,kick}=d
   if(x< -60||x>940)return
   ctx.save()
   ctx.translate(x,y);ctx.scale(s*dir,s*(mirror?-1:1))
@@ -255,29 +266,31 @@ function passagePainter(T,number){
   }
   wing(-1)
   if(reach>.15)for(let j=0;j<2;j++){
-   const leg=a<.2&&a>-.65?6:-7
+   const leg=b>=0&&b<runTime?6*cos(kick*PI+j*PI):a<.2&&a>-.65?6:-7
    path('#c07c33',[[j-1,0],[leg*.65,3+j],[leg,4.2+j]],1.45)
   }
+  ctx.save();ctx.scale(facing,1)
   path(ink,[[-7,-3],[-16,-6],[-10,.5],[-4,2]])
-  oval(breast,[3,-1],10.8,5.5,.1)
-  oval(hen?'#ac7845':'#c4b8a0',[-3,.2],10,4.4)
-  oval(feather,[-4,-2.6],9.3,3.5,.04)
-  path(hen?'#583925':'#494941',[[-12,-3],[-6,-1]],2.7)
-  const hx=9+reach*4,hy=-8+reach*2.2+.7*sin(a*2.3)-1.2*ease((b+.95)/.6)
-  path(breast,[[7,0],[hx,hy]],7)
+  ctx.restore()
+  oval(breast,[3*facing,-1],8+2.8*abs(facing),5.5,.1)
+  oval(hen?'#ac7845':'#c4b8a0',[-3*facing,.2],7+3*abs(facing),4.4)
+  oval(feather,[-4*facing,-2.6],6+3.3*abs(facing),3.5,.04)
+  path(hen?'#583925':'#494941',[[-12*facing,-3],[-6*facing,-1]],2.7)
+  const hx=(9+reach*4+3*dip)*facing,hy=-8+7*dip+reach*2.2+.7*sin(a*2.3)-1.2*ease((b+.95)/.6)
+  path(breast,[[7*facing,0],[hx,hy]],7)
   oval(hen?'#805434':'#233f34',[hx,hy],4.9,4.5)
   oval(hen?'#bb8e50':'#506856',[hx-1,hy-2],3.1,1.7,-.15)
-  path(hen?'#b58045':'#d6a64b',[[hx+2,hy],[hx+9,hy+1]],2.55)
+  path(hen?'#b58045':'#d6a64b',[[hx+2*facing,hy],[hx+9*facing,hy+1+2*dip]],2.55)
   wing(1)
   ctx.restore()
  }
  // Reconstruct each event from its time of contact. The wavefront stays
  // in river coordinates even after the blade or bird has left the water.
- const impacts=new Float32Array(56)
+ const impacts=new Float32Array(80)
  let count=0
  function impact([x,y],age,s,dir,force){
   if(age<0||age>=2.8||x< -100||x>980||y>710)return
-  if(count<14)impacts.set([x,y,age,s],4*count++)
+  if(count<20)impacts.set([x,y,age,s],4*count++)
   ctx.save()
   const r=s*(4+25*age),fade=(1-age/2.8)**1.45
   for(let j=0;j<16;j++){
@@ -301,24 +314,52 @@ function passagePainter(T,number){
  function disturbance(t,d){
   const {s,index,dir}=d
   const land=landing(index),rise=takeoff(index)
-  for(const event of [land,land+.34,rise-.16,rise+.13]){
+  for(const event of [land,land+.34]){
    const hit=duck(event,index)
-   impact([hit.x,hit.y],t-event,s*(event===land||event>rise?1:.69),dir,event>rise-.2?1.45:1.15)
+   impact([hit.x,hit.y],t-event,s*(event===land?1:.69),dir,1.15)
+  }
+  // The alternating feet slap the surface while the wings lift the body.
+  for(let k=0;k<=steps;k++){
+   const at=rise+k*stepTime,age=t-at
+   if(age<0||age>=2.8)continue
+   const hit=duck(at,index)
+   impact([hit.x-3*dir,hit.y+(k%2?1:-1)],age,s*(.74+.29*sin(PI*k/steps)),dir,1.18+.52*sin(PI*k/steps))
   }
   // A pair of ripples shed at the flanks, opening behind the swimming bird.
   for(const side of [-1,1]){
    let prev
    for(let j=0;j<=16;j++){
     const age=j*.13,at=t-age
-    if(at<land||at>rise)continue
+    if(at<land||at>rise+runTime)continue
     const v=duck(at,index)
-    const xy=[v.x-dir*(4+age*14)*s,v.y+side*(2+age*4.3)*s+.55*sin(j+t*4)]
+    const xy=[v.x-dir*v.facing*(4+age*6)*s,v.y+side*(2+age*4.3)*s+.55*sin(j+t*4)]
     if(prev){
-     ctx.globalAlpha=.86*(1-age/2.2)
+     ctx.globalAlpha=.68*(1-age/2.2)*(.4+.6*abs(v.facing))
      path('#554532',[prev,xy],2.8*s)
      path('#efe3bd',[[prev[0],prev[1]-1],[xy[0],xy[1]-1]],1.8*s)
     }
     prev=xy
+   }
+  }
+  ctx.globalAlpha=1
+ }
+ // Airborne spray belongs above the reflected wake. Each brush mark
+ // describes a short segment of a droplet's flight back toward the water.
+ function footSpray(t,d){
+  const {index,dir,s}=d
+  for(let k=0;k<=steps;k++){
+   const at=takeoff(index)+k*stepTime,age=t-at
+   if(age<0||age>.77)continue
+   const hit=duck(at,index)
+   for(let j=0;j<9;j++){
+    const u=age-.012*j,seed=k*8.11+j*4.51+index*5
+    const speed=47+44*sin(seed)**2
+    if(u<0||u>speed/147)continue
+    const pt=a=>[hit.x-dir*s*(4+a*(39+36*cos(seed))),hit.y+s*(147*a*a-speed*a+2*sin(seed*4))]
+    const pair=[pt(max(0,u-.052)),pt(u)]
+    ctx.globalAlpha=.95*(1-(147*u/speed)**3)
+    path('#75664f',pair,2.7*s)
+    path(j%3?'#fff2ce':'#c6d6cc',pair,1.8*s)
    }
   }
   ctx.globalAlpha=1
@@ -406,6 +447,7 @@ function passagePainter(T,number){
    })
    band(0,0,()=>{
     boat(t,false)
+    for(const d of ducks)footSpray(t,d)
     for(const d of ducks)mallard(d,false)
    })
   }
@@ -429,7 +471,7 @@ void main(){
 const fragmentShader=common+`
 uniform sampler2D paintLayer,motion,far,actors;
 uniform vec3 anchors[3];
-uniform vec4 impacts[14];
+uniform vec4 impacts[20];
 uniform float t,fade;
 // Only the narrow strip outside the opening uses reflected edge paint.
 vec2 coords(vec2 p){return 1.-abs(1.-abs(p/dim));}
@@ -451,6 +493,50 @@ vec3 flow(vec2 q){
  vec3 b=paint(q+bend-drift*(fract(phase+.5)-.5));
  float glint=.047*smoothstep(1.04,1.65,ripple+.28*swell)*(.34+near);
  return mix(b,a,smoothstep(.12,.88,1.-abs(phase*2.-1.)))+glint*vec3(1.,.9,.67);
+}
+// A single seven-second awakening, adapted from Autumn Water. Follow the
+// painted channel from the arch, then the raised edges of the rooftops.
+uniform float opening;
+float bell(float d){return exp(-d*d);}
+vec3 awaken(vec3 live,vec2 q,vec3 mask){
+ vec2 origin=mix(vec2(754.,478.),vec2(181.,442.),second);
+ vec2 d=q-origin;
+ float age=t;
+ float source=length(d*vec2(.58,1.));
+ float seed=bell((age-.48)/.31)*(bell(source/5.)+.48*bell(source/16.)+
+   .72*bell(d.x/29.)*bell(d.y/1.6));
+ float ring=bell((source-39.*max(age-.42,0.))/2.3)*bell((age-.87)/.38);
+ vec3 still=paint(q);
+ vec3 raised=still-textureLod(paintLayer,coords(q),3.3).rgb;
+ float lip=smoothstep(.01,.18,still.r-paint(q+vec2(1.,3.)).r);
+ float tooth=dot(raised,vec3(.4,.5,.1));
+ float warmth=smoothstep(.01,.26,still.r-still.b);
+ float pearl=smoothstep(.24,.78,live.g);
+ float shimmer=sin(.37*q.y+.04*q.x+2.*age)+.6*sin(.73*q.y-.026*q.x-2.4*age);
+ float along=clamp(d.y/(660.-origin.y),0.,1.);
+ float centre=mix(754.-410.*along*along,181.+124.*along*along,second);
+ float lane=abs(q.x-centre);
+ float current=.55+2.23*along+.0036*lane+.012*max(0.,-d.y)
+   +.058*shimmer+.52*tooth;
+ float delay=age-current;
+ float wet=mask.r;
+ float crest=bell((delay-.1)/.21)+.37*bell((delay-.59)/.17);
+ float silver=wet*(crest*(.18+.56*pearl)*(.69+.3*shimmer)+.54*ring);
+ float climb=clamp((510.-q.y)/460.,0.,1.);
+ float arrival=3.18+1.9*climb+.00145*abs(d.x)+.15*sin(q.x*.026+.01*q.y)
+   +.1*sin(.049*q.x-.06*q.y)+.59*tooth-.13*warmth;
+ float cloudAge=age-(5.41+.57*climb+.17*sin(.015*q.x)+tooth*.47);
+ float bankAge=age-arrival;
+ float gilt=bell((bankAge-.18)/.34)*(.026+.29*warmth+.16*pearl+.44*lip);
+ float thread=bell((bankAge+.04)/.19)*smoothstep(.02,.19,tooth)*(.62+.4*warmth);
+ float sky=mask.b*bell((cloudAge-.14)/.57)*(.095+.19*pearl+.13*lip);
+ vec3 light=vec3(.73,.92,1.)*silver+vec3(1.,.78,.38)*
+   (seed+(1.-wet)*((gilt+thread)*(1.-mask.b)+sky));
+ float land=mix(smoothstep(-.18,.85,bankAge),smoothstep(-.18,.85,cloudAge),mask.b);
+ float wake=mix(land,smoothstep(-.1,.42,delay),wet);
+ float close=smoothstep(6.28,7.,age);
+ vec3 base=mix(still,live,mix(wake,1.,close));
+ return base+(1.-base)*min(light,vec3(.87))*smoothstep(0.,.16,age)*(1.-close);
 }
 void main(){
  // Compute visibility at the near roof. Never interpolate depth across
@@ -495,7 +581,7 @@ void main(){
   float wave=sin(.39*r.y+.061*r.x-2.6*t)+.61*sin(.83*r.y-.033*r.x+3.1*t);
   vec2 bend=vec2(2.4*wave,.76*wave)*(.27+smoothstep(430.,645.,r.y));
   vec2 chop=vec2(0.);
-  for(int i=0;i<14;i++){
+  for(int i=0;i<20;i++){
    vec4 hit=impacts[i];
    if(hit.w<=0.)break;
    vec2 delta=(r-hit.xy)*vec2(1.,3.85);
@@ -512,6 +598,7 @@ void main(){
   vec4 reflection=texture2D(actors,(r+bend+vec2(0.,260.))/vec2(880.,920.));
   c=mix(c,reflection.rgb,reflection.a*texture2D(motion,coords(r)).r*(.77+.14*wave));
  }
+ if(opening>.5&&t<7.)c=awaken(c,q,mask);
  vec4 ink=texture2D(actors,vec2(r.x,min(r.y,659.5))/vec2(880.,920.));
  vec2 hullDelta=abs(r-anchors[0].xy);
  float radius=max(.18,anchors[0].z);
@@ -546,6 +633,7 @@ export async function riverScene(T,number,urls,pose){
  const group=new T.Group()
  const uniforms={eye:{value:new T.Vector2()},second:{value:number-1},fade:{value:1},t:{value:0}}
  const passage=typeof document==='undefined'?null:passagePainter(T,number)
+ uniforms.opening={value:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:1}
  uniforms.actors={value:passage?.texture}
  uniforms.impacts={value:passage?.texture.userData.impacts}
  uniforms.anchors={value:passage?.texture.userData.anchors}

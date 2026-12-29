@@ -22,16 +22,23 @@ for(const number of [1,2]){
   for(const age of [.04,.65,1.4])hasWave(catchAt+age,...xy,age)
  }
  for(const i of [0,1]){
-  for(const at of [landing(i),takeoff(i)+.13]){
+  for(const at of [landing(i)]){
    const d=duck(at,i)
    for(const age of [.04,.65,1.4])hasWave(at+age,d.x,d.y,age)
   }
+  for(const k of [0,3,7]){
+   const at=takeoff(i)+.235*k,d=duck(at,i)
+   hasWave(at+.12,d.x-3*d.dir,d.y+(k%2?1:-1),.12)
+  }
+  const swim=Array.from({length:60},(_,j)=>duck(landing(i)+j*(takeoff(i)-landing(i))/60,i))
+  assert(swim.some(d=>d.facing<-.9)&&swim.some(d=>d.facing>.9))
+  assert(Math.max(...swim.map(d=>d.y))-Math.min(...swim.map(d=>d.y))>7)
   update(period-.1)
   assert(impacts.every(x=>x===0))
   assert.equal(duck(landing(i),i).alt,0)
   assert.equal(duck(9,i).reach,0)
-  assert(takeoff(i)>16&&takeoff(i)<(number===1?46:28))
-  assert(duck(takeoff(i)+1,i).alt>25)
+  assert(takeoff(i)>15&&takeoff(i)<(number===1?46:28))
+  assert(duck(takeoff(i)+1,i).alt<6&&duck(takeoff(i)+3,i).alt>40)
   assert(duck(0,i).x<0||duck(0,i).x>880)
   assert(duck(period,i).x<0||duck(period,i).x>880)
   let clearance=Infinity
@@ -62,6 +69,7 @@ for(const number of [1,2]){
   prior=now
  }
  if(number===1)for(let t=7;t<=22;t+=.1)assert(speed(t)<3.1)
+ if(number===2)for(let t=when(22);t<finish-.1;t+=.1)assert(Math.abs(speed(t)/(29*view(t).s**.74)-1/3)<.003)
  const distant=speed(when(number===1?9:27)),foreground=speed(when(number===1?24:13))
  assert(distant<11&&foreground<35&&foreground>distant*3)
  console.log('River',number,'near, distant px/s',foreground.toFixed(1),distant.toFixed(1),'arrival, clearance, heading and monotonic pace passed')
