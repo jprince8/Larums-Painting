@@ -84,40 +84,38 @@ float signal(float t){
  return gesture(t,3.8,.17,.035,.26)+.73*gesture(t,4.29,.14,.04,.31)
        +1.08*gesture(t,16.2,.18,.055,.28)+.91*gesture(t,16.72,.14,.03,.32);
 }
-// Four beats per walk. The lower leg flexes behind the knee on the
-// forward swing. The hock of a hind leg folds in the opposite direction.
-vec3 leg(vec3 under,vec2 p,bool fore,bool nearSide,float cycle,float bob){
- float u=fract(cycle+(fore?.75:0.)+(nearSide?0.:.5));
- float swing=clamp((u-.62)/.38,0.,1.);
- float lift=sin(3.14159265*swing)*smoothstep(2.92,3.95,time);
- // Continuous speed through planting and breakover.
- float foot=roadSpeed*1.5*(.31-u+smoothstep(0.,1.,swing));
+// Back-project onto three rigid pieces of the original brushwork.
+// Only feather the overlap across a narrow band at each joint.
+uniform vec4 limb[12];
+vec2 unbend(vec2 p,vec2 start,vec2 end,vec2 a,vec2 b){
+ vec2 d=end-start,e=b-a;
+ vec2 cs=vec2(dot(d,e),d.x*e.y-d.y*e.x)/dot(e,e);
+ return a+mat2(cs.x,cs.y,-cs.y,cs.x)*(p-start);
+}
+vec3 leg(vec3 under,vec2 p,bool fore,bool nearSide){
+ int j=(fore?3:0)+(nearSide?0:6);
+ vec2 root=limb[j].xy,knee=limb[j].zw;
+ vec2 ankle=limb[j+1].xy,foot=limb[j+1].zw;
  vec2 hip=fore?vec2(844,410):vec2(633,381);
- vec2 shift=nearSide?vec2(0):fore?vec2(27,-22):vec2(29,-20);
+ vec2 joint=fore?vec2(875,495):vec2(645,467);
+ vec2 fetlock=fore?vec2(882,550):vec2(653,521);
+ vec2 heel=fore?vec2(876,643):vec2(673,610);
+ vec2 shift=nearSide?vec2(0):fore?vec2(27,-22):vec2(50,-20);
  // Match the planted hoof to the road plane. Keep the leg root on
  // the flank, blending the two projections through the knee and hock.
  float sole=(fore?643.:610.)+shift.y;
- float root=(fore?-69.:-12.)+(nearSide?0.:49.);
+ float rootDepth=(fore?-69.:-12.)+(nearSide?0.:49.);
  float track=(fore?-65.:-10.)+(nearSide?0.:48.);
- p.x=art.x*1440.-look*mix(root,track,smoothstep(431.,sole-34.,p.y));
+ p.x=art.x*1440.-look*mix(rootDepth,track,smoothstep(431.,sole-34.,p.y));
  vec2 local=p-shift;
- local.y-=foot*grade()*smoothstep(hip.y,hip.y+132.,local.y);
- float raise=lift*(fore?36.:31.);
- float kneeY=hip.y+87.-raise*.41;
- float ankY=hip.y+140.-raise;
- float knee=foot*.52+(fore?1.:-1.)*lift*18.;
- vec2 q=local;
- float k=clamp((local.y-hip.y-bob)/(kneeY-hip.y-bob),0.,1.);
- float f=clamp((local.y-kneeY)/(ankY-kneeY),0.,1.);
- q.x-=mix(knee*k,foot,f);
- q.y+=mix(mix(-bob,raise*.41,k),raise,f);
- // Swing the heavy feathering from the fetlock, then level it to meet the road.
- vec2 ankle=fore?vec2(882,550):vec2(653,521);
- q=ankle+rot(q-ankle,-lift*(.27+.21*cos(3.14159*swing))*smoothstep(-12.,16.,q.y-ankle.y));
- if(!nearSide){
-  float feather=smoothstep(ankle.y-20.,ankle.y+50.,q.y);
-  q.x+=feather*(fore?6.:-4.);
- }
+ if(abs(local.x-hip.x)>150.)return under;
+ vec2 top=unbend(local,root,knee,hip,joint);
+ vec2 shin=unbend(local,knee,ankle,joint,fetlock);
+ vec2 hoof=unbend(local,ankle,foot,fetlock,heel);
+ float k=dot(local-knee,normalize(normalize(knee-root)+normalize(ankle-knee)));
+ float f=dot(local-ankle,normalize(normalize(ankle-knee)+normalize(foot-ankle)));
+ vec2 q=mix(top,shin,smoothstep(-9.,9.,k));
+ q=mix(q,hoof,smoothstep(-9.,9.,f));
  float mask=texture2D(masks,uv(q)).b;
  mask*=smoothstep(hip.y-16.,hip.y+14.,q.y);
  if(abs(q.x-hip.x)>95.)mask=0.;
@@ -128,8 +126,8 @@ vec3 leg(vec3 under,vec2 p,bool fore,bool nearSide,float cycle,float bob){
   ink=mix(ink,cream,.78*smoothstep(541.,564.,q.y)*(1.-smoothstep(604.,631.,q.y)));
  }
  if(!nearSide)ink=ink*vec3(.47,.49,.59);
- vec2 contact=(fore?vec2(876,643):vec2(673,610))+shift+vec2(foot,foot*grade());
- under*=1.-.56*(1.-lift)*spot(p,contact,vec2(42,11));
+ vec2 contact=limb[j+2].xy+shift;
+ under*=1.-.56*limb[j+2].z*spot(p,contact,vec2(42,11));
  return mix(under,ink,mask);
 }
 vec3 coachPaint(vec2 v){
@@ -504,8 +502,8 @@ void main(){
  if(h.x>495. && p.x<1250. && h.y>94. && h.y<680.){
   bool feet=h.y>345. && h.x<1065.;
   if(feet){
-   col=leg(col,h,false,false,t/1.5,bob);
-   col=leg(col,h,true,false,t/1.5,bob);
+   col=leg(col,h,false,false);
+   col=leg(col,h,true,false);
   }
   vec2 q=h-vec2(1.6*sin(walk),bob);
   float air=sin(6.*a+.33*sin(2.*a));
@@ -518,6 +516,13 @@ void main(){
   float twitch=gesture(t,.33,.16,.08,.35)+gesture(t,8.1,.14,.03,.25)
              +.64*gesture(t,8.53,.14,.03,.32)+gesture(t,18.4,.19,.39,.29);
   q.x+=(10.*twitch+2.*sin(5.*a))*spot(q,vec2(1003,136),vec2(16,21));
+  // Carry the hip and shoulder excursions through broad masses of
+  // paint, easing towards the saddle and the collar.
+  vec2 pelvis=limb[0].xy-vec2(633,381);
+  vec2 shoulder=limb[3].xy-vec2(844,410);
+  vec2 sway=mix(pelvis,shoulder,smoothstep(668.,820.,h.x));
+  float weight=smoothstep(232.,396.,h.y)*(1.-smoothstep(861.,947.,h.x))*smoothstep(518.,596.,h.x);
+  q-=weight*(sway-vec2(1.6*sin(walk),bob));
   float f=smoothstep(267.,422.,q.y);
   float lag=t-.24*f;
   float flick=gesture(lag,3.85,.46,.08,.64)-.29*gesture(lag,4.81,.28,.04,.52)
@@ -563,8 +568,8 @@ void main(){
    col=mix(col,texture2D(paint,uv(face)).rgb,alpha);
   }
   if(feet){
-   col=leg(col,h,false,true,t/1.5,bob);
-   col=leg(col,h,true,true,t/1.5,bob);
+   col=leg(col,h,false,true);
+   col=leg(col,h,true,true);
   }
  }
  col=drawRein(col,leather,0);
@@ -598,6 +603,8 @@ export async function makeCaravan(T,sources){
  Object.assign(uniforms,{original:{value:original},opening:{value:enable?1:0},motion:{value:0},
   crop:{value:frame?new T.Vector4(200/2400,180/1360,2000/2400,1000/1360):new T.Vector4(0,0,1,1)}})
  const rig=makeReins()
+ const limbs=new Float32Array(48)
+ uniforms.limb={value:limbs}
  Object.assign(uniforms,{flockX:{value:0},visit:{value:new T.Vector2()},answer:{value:0},reply:{value:0},ropes:{value:null},ends:{value:new T.Vector4()},driver:{value:new T.Vector4()}})
  const material=new T.ShaderMaterial({uniforms,defines:sources?{FRONTAL:1}:{},side:T.DoubleSide,forceSinglePass:true,depthTest:false,transparent:true,depthWrite:false,fragmentShader,
   vertexShader:`varying vec2 art;
@@ -608,6 +615,9 @@ export async function makeCaravan(T,sources){
   const [kind,age]=encounter(elapsed)
   uniforms.visit.value.set(kind,age)
   uniforms.flockX.value=pass.update(kind,age,uniforms.look.value)
+  stride(elapsed,.068+.042*uniforms.look.value).forEach(({root,knee,ankle,foot,sole,lift},i)=>{
+   limbs.set([...root,...knee,...ankle,...foot,...sole,Math.exp(-lift/10),0],12*i)
+  })
   uniforms.motion.value=journey(elapsed)
   uniforms.answer.value=response(elapsed)
   const {data,ends,driver,reply}=rig(elapsed)
@@ -749,4 +759,51 @@ export function makeReins(){
   const {reply,driver}=pose(seconds)
   return {data,reply,ends:[one.x[0],one.x[links],two.x[0],two.x[links]],driver}
  }
+}
+
+// Study-space joint chains, timed from the reference walk. The four
+// contacts stay a quarter cycle apart, matching the recorded hoofbeats.
+export function stride(seconds,grade=.068){
+ const cycle=journey(seconds)/1.5
+ const opening=ease((seconds-3.12)/.94)
+ return Array.from({length:4},(_,i)=>{
+  const fore=i%2===1,far=i>=2
+  const phase=(cycle+(fore?.5:.75)+(far?.5:0))%1
+  const stance=.63,s=Math.max(0,(phase-stance)/(1-stance))
+  // During stance the sole travels exactly 120 units/s with the road.
+  const step=180*(stance*.5-phase+ease(s))
+  const arch=sin(Math.PI*s)**2
+  const roll=arch*(1+.64*cos(Math.PI*s))
+  const x=fore?856:632,y=fore?643:610
+  // The nearer forefoot is already partway through its swing in the
+  // still. Pick it up from that painted position during the reveal.
+  const pick=i===1?1-opening:0
+  const sole=[x+step+(20-step)*pick,y+step*grade*(1-pick)]
+  // Roll from heel to toe as the body travels over the support.
+  const toe=((fore?-.064:.15)-.00325*step)*(1-pick)+(fore?.47:.24)*roll*opening
+  const lift=(fore?39:27)*arch*opening
+  const foot=[sole[0],sole[1]-lift]
+  // Recover the ankle from the rotating hoof rather than scaling the
+  // feathering to reach the road.
+  const bx=fore?-6:20,by=fore?93:89
+  const ankle=[foot[0]-bx*cos(toe)+by*sin(toe),foot[1]-bx*sin(toe)-by*cos(toe)]
+  const a=fore?Math.hypot(31,85):Math.hypot(12,86)
+  const b=fore?Math.hypot(7,55):Math.hypot(8,54)
+  const hx=(fore?854:633)+.23*step+(fore?10:7)*arch
+  // Near full extension through support. Allow the shoulder and pelvis
+  // to rise and fall with the arc of each load-bearing leg.
+  const dx=ankle[0]-hx
+  const reach=a+b-(fore?.21:2.8)
+  const low=ankle[1]-Math.sqrt(Math.max(0,reach*reach-dx*dx))
+  // Ease out of extension continuously. The pelvis rides higher
+  // during recovery and falls as the leading hoof takes the load.
+  const carry=(fore?405:379)+grade*step+step*step*.0013
+  const gap=carry-low
+  const hy=low+.5*(gap+Math.hypot(gap,1.2))
+  const dy=ankle[1]-hy,len=Math.hypot(dx,dy)
+  const along=(a*a-b*b+len*len)/(2*len)
+  const across=(fore?1:-1)*Math.sqrt(Math.max(0,a*a-along*along))
+  const knee=[hx+(dx*along+dy*across)/len,hy+(dy*along-dx*across)/len]
+  return {phase,root:[hx,hy],knee,ankle,foot,sole,lift}
+ })
 }
