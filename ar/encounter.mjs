@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {flightClock} from './flight-clock.mjs?v=auto1'
+import {flightClock} from './flight-clock.mjs?v=minute1'
 import {flight,entry,leadIn,duration} from './flight.mjs?v=budget1'
 import {flightSounds,soundEnd} from './flight-sounds.mjs?v=budget1'
 import {closeRobin} from './robin.mjs'

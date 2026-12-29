@@ -1,4 +1,4 @@
-import {breachTime} from './timing.mjs'
+import {breachAge} from './timing.mjs?v=minute1'
 import {whaleFrames} from './whale-frames.mjs'
 import {fleetClock} from './fleet-clock.mjs?v=auto1'
 import * as T from 'three'
@@ -229,7 +229,7 @@ function valley(root,uniforms,[hidden,banks,landscape]){
 // far end, followed by a damped return at the boat's own roll period.
 function hullResponse(t,x,y,period,lift,tilt){
  const breachStretch=2.27
- const life=(t-breachTime)/breachStretch-2.38;
+ const life=breachAge(t)/breachStretch-2.38;
  if(life<0||life>8)return [0,0];
  const dx=(x+10)/4.25-177-6*life;
  const dy=(y-882)/4.25-1;
@@ -304,7 +304,7 @@ async function breachLayer(root,uniforms){
  const layer=mesh(root,'Breaching humpback',box,1,1,()=>seaDepth(750,882),
   {...uniforms,image:{value:image}},{WHALE:1},[0,0,1,1])
  return seconds=>{
-  const age=(seconds-breachTime)/2.27
+  const age=breachAge(seconds)/2.27
   layer.visible=age>-.25&&age<5.7
   if(!layer.visible)return
   const eye=uniforms.eye.value

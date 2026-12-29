@@ -26,11 +26,11 @@ The whale effects also use excerpts of *Flipper Slap* and *Vocals and wheeze-blo
 
 With all four corners on screen both modes use the current tracker position directly. For cropped views, smoothing depends on the projected size of the painting and how far the missing corners extend beyond the display. The green band detector can also use the highlight and shadow beside the opening when the green strip is hard to distinguish. Run `node tests/motion.mjs` to exercise shake, isolated jumps, camera pans, visibility and reacquisition.
 
-[View Evening Passage in AR](https://jprince8.github.io/Larums-Painting/ar/?painting=evening) uses a two-minute loop of the gallery animation and its sound. **Gold frame** looks for the dark groove just outside the opening. Select **Painting only** to compare or to try the [unframed reference](ar/evening.jpg) on another screen. Run `node tests/gilt.mjs` to check frame alignment.
+[View Evening Passage in AR](https://jprince8.github.io/Larums-Painting/ar/?painting=evening) uses a two-minute loop with two whale visits. **Gold frame** looks for the dark groove just outside the opening. Select **Painting only** to compare or to try the [unframed reference](ar/evening.jpg) on another screen. Run `node tests/gilt.mjs` to check frame alignment.
 
 ## Automatic visits
 
-In the gallery and both AR views, each encounter starts after 30 seconds of playback and repeats every two minutes. The engine starts at 30 seconds and the plane enters at about 40 seconds. The whale surfaces at about 34 seconds. In the normal gallery only, a triple tap starts the same sequence early and resets the repeat timer.
+In the gallery and both AR views, each encounter starts after 30 seconds of playback and repeats every minute. The engine starts at 30 seconds and the plane enters at about 40 seconds. The whale surfaces at about 34 seconds. In the normal gallery only, a triple tap starts the same sequence early and resets the repeat timer.
 
 In both Original and 3D parallax AR, visits start automatically. Keep the frame in view. Losing tracking pauses the action until the painting returns.
 

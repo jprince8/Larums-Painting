@@ -1,3 +1,10 @@
-// The two sea films include the four-second approach after the cue.
 export const triggerTime=30
-export const breachTime=triggerTime+4
+export const repeatInterval=60
+const breachTime=triggerTime+4
+
+// The two-minute films contain two breaches. Keep the whale, hull motion
+// and lens spray on the same clock, including across the film loop.
+export function breachAge(seconds){
+ const offset=seconds-breachTime
+ return offset-repeatInterval*Math.floor((offset+repeatInterval/2)/repeatInterval)
+}

@@ -49,7 +49,7 @@ film.loop=film.playsInline=true
 film.preload='metadata'
 const depth=$('input[value="depth"]')
 function chooseView(){
- if(evening||!film.src)film.src=evening?(depth.checked?'./ocean.mp4?v=cycle1':'./evening.mp4?v=cycle1'):'./river.mp4'
+ if(evening||!film.src)film.src=evening?(depth.checked?'./ocean.mp4?v=minute1':'./evening.mp4?v=minute1'):'./river.mp4'
  $('p').textContent=depth.checked?'Turn sideways and move gently left or right to look into the scene. Sound is on. Use Back to leave.':'Turn your phone sideways and point it at the painting. Sound starts with the animation. Use browser Back to leave. Your camera stays on this device.'
 }
 document.querySelectorAll('input[name="view"]').forEach(el=>el.onchange=chooseView)
@@ -76,9 +76,9 @@ function fail(message){
   start.onclick=()=>location.reload()
 }
 try{
- const [{frameAssist},{breachTime},effect,T,{MindARThree}]=await Promise.all([
-  import('./corners.mjs?v=budget1'),import('./timing.mjs'),
-  evening?import('./spill.mjs'):import('./encounter.mjs?v=auto1'),
+ const [{frameAssist},{breachAge},effect,T,{MindARThree}]=await Promise.all([
+  import('./corners.mjs?v=budget1'),import('./timing.mjs?v=minute1'),
+  evening?import('./spill.mjs'):import('./encounter.mjs?v=minute1'),
   import('three'),import('./mindar-image-three.prod.js')
  ])
  if(evening)spray=effect.arSpray()
@@ -140,7 +140,7 @@ try{
    })
    // Unlock playback during the Start tap, before async camera permission.
    film.play().then(()=>{if(!found)film.pause()}).catch(()=>{})
-   const relief=useDepth?await (await import('./parallax.mjs?v=auto1')).makeRelief(evening,texture):null
+   const relief=useDepth?await (await import('./parallax.mjs?v=minute1')).makeRelief(evening,texture):null
    const assist=frameAssist(T,ar,paint,band,evening,relief)
    await ar.start()
    $('main').hidden=true
@@ -152,7 +152,7 @@ try{
     ar.renderer.render(ar.scene,ar.camera)
     visit?.draw(now,overlay,active)
     if(spray&&found&&!document.hidden){
-     spray.update(film.currentTime-breachTime,overlay?.visible&&((u,v)=>{
+     spray.update(breachAge(film.currentTime),overlay?.visible&&((u,v)=>{
       const point=new T.Vector3(u-.5,.5-v,0).applyMatrix4(overlay.matrix).project(ar.camera)
       return [(1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2]
      }))
