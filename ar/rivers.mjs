@@ -490,7 +490,7 @@ function passagePainter(T,number){
  const anchors=new Float32Array(9)
  texture.userData={anchors,impacts}
  let active=false
- function update(time){
+ function update(time,eyeX=0,eyeY=0){
   cycle=Math.floor(time/period)
   const t=time%period
   const live=t>.4&&t<finish+3.35
@@ -511,7 +511,12 @@ function passagePainter(T,number){
     for(const d of ducks)disturbance(t,d)
    })
    band(0,0,()=>{
+    // Project before clipping so a leaning viewer still sees the flock
+    // enter and leave at the actual edges of the frame.
+    ctx.save()
+    ctx.translate(.014*eyeX,.014*eyeY)
     flock(t)
+    ctx.restore()
     boat(t,false)
     for(const d of ducks)footSpray(t,d)
     for(const d of ducks)mallard(d,false)
@@ -683,12 +688,13 @@ void main(){
  }
  if(opening>.5&&t<7.)c=awaken(c,q,mask);
  if(point.y<255.){
-  vec2 skyPoint=point-eye*.031;
-  vec4 birds=texture2D(actors,skyPoint/vec2(880.,920.));
-  c=mix(c,birds.rgb,birds.a*smoothstep(.08,.78,mask.b));
   float smoke=second>.5?wisp(farPoint,vec2(394.,240.),105.,-.89,2.):
     wisp(nearPoint,vec2(199.,68.),85.,1.,1.)+.84*wisp(nearPoint,vec2(308.,173.),116.,.92,4.);
   c=mix(c,vec3(.87,.83,.74),smoke*smoothstep(1.,6.,t));
+  // The birds cross in front of the skyline. Only their own painted
+  // alpha controls visibility. The blue mask describes moving clouds.
+  vec4 birds=texture2D(actors,point/vec2(880.,920.));
+  c=mix(c,birds.rgb,birds.a);
  }
  vec4 ink=texture2D(actors,vec2(r.x,min(r.y,659.5))/vec2(880.,920.));
  vec2 hullDelta=abs(r-anchors[0].xy);
@@ -741,7 +747,7 @@ export async function riverScene(T,number,urls,pose){
  group.add(layer)
  let last,seconds=0
  function frame(time,x=0,y=0,opacity=1){
-  passage?.update(time)
+  passage?.update(time,880*x,-880*y)
   uniforms.t.value=time
   uniforms.eye.value.set(880*x,-880*y)
   uniforms.fade.value=opacity
