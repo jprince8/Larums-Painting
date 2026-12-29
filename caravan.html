@@ -3889,6 +3889,34 @@ vec3 landscape(vec2 p,float t){
  vec3 road=texture2D(verge,vec2(distanceX/3840.,(row-360.)/464.)).rgb;
  return mix(skyInk,road,smoothstep(378.,570.,y));
 }
+// Trace the air between the collar, the lower jaw and the bit in the
+// original study. Apply the contours in each moving part's own coordinates.
+float segment(float y,float y0,float y1){
+ return clamp((y-y0)/(y1-y0),0.,1.);
+}
+float chestCover(vec2 q){
+ float y=q.y;
+ float x=991.-10.*smoothstep(213.,250.,y)
+              -20.*segment(y,250.,285.)
+              +2.*segment(y,285.,304.)
+              +3.*segment(y,304.,342.)
+              -10.*segment(y,342.,368.)
+              -10.*segment(y,368.,396.)
+              -15.*segment(y,396.,420.)
+              -25.*segment(y,420.,452.);
+ return 1.-smoothstep(x-2.,x+2.,q.x);
+}
+float jawCover(vec2 q){
+ float y=q.y;
+ float x=975.+4.*smoothstep(213.,250.,y)
+             +10.*segment(y,250.,267.)
+             +13.*segment(y,267.,278.)
+             +28.*segment(y,278.,304.)
+             +2.*segment(y,304.,321.)
+             +9.*segment(y,321.,332.);
+ float chin=331.-6.*segment(q.x,1045.,1068.)-11.*segment(q.x,1068.,1082.);
+ return smoothstep(x-1.8,x+1.8,q.x)*(1.-smoothstep(chin-2.,chin+2.,y));
+}
 vec3 passing(vec3 under,vec2 p){
  float kind=visit.x,age=visit.y;
  if(kind<0.)return under;
@@ -4086,7 +4114,7 @@ void main(){
   float flick=gesture(lag,3.85,.46,.08,.64)-.29*gesture(lag,4.81,.28,.04,.52)
              +.74*gesture(lag,15.1,.67,.16,.82);
   q.x+=f*(17.*flick+8.+8.*sin(walk-2.*f))*spot(q,vec2(571,393),vec2(51,80));
-  float horse=texture2D(masks,uv(q)).r;
+  float horse=texture2D(masks,uv(q)).r*max(chestCover(q),jawCover(q));
   col=mix(col,texture2D(paint,uv(q)).rgb,horse);
   if(feet){
    col=leg(col,h,false,true,t/1.5,bob);

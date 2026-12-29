@@ -209,6 +209,34 @@ vec3 landscape(vec2 p,float t){
  vec3 road=texture2D(verge,vec2(distanceX/3840.,(row-360.)/464.)).rgb;
  return mix(skyInk,road,smoothstep(378.,570.,y));
 }
+// Trace the air between the collar, the lower jaw and the bit in the
+// original study. Apply the contours in each moving part's own coordinates.
+float segment(float y,float y0,float y1){
+ return clamp((y-y0)/(y1-y0),0.,1.);
+}
+float chestCover(vec2 q){
+ float y=q.y;
+ float x=991.-10.*smoothstep(213.,250.,y)
+              -20.*segment(y,250.,285.)
+              +2.*segment(y,285.,304.)
+              +3.*segment(y,304.,342.)
+              -10.*segment(y,342.,368.)
+              -10.*segment(y,368.,396.)
+              -15.*segment(y,396.,420.)
+              -25.*segment(y,420.,452.);
+ return 1.-smoothstep(x-2.,x+2.,q.x);
+}
+float jawCover(vec2 q){
+ float y=q.y;
+ float x=975.+4.*smoothstep(213.,250.,y)
+             +10.*segment(y,250.,267.)
+             +13.*segment(y,267.,278.)
+             +28.*segment(y,278.,304.)
+             +2.*segment(y,304.,321.)
+             +9.*segment(y,321.,332.);
+ float chin=331.-6.*segment(q.x,1045.,1068.)-11.*segment(q.x,1068.,1082.);
+ return smoothstep(x-1.8,x+1.8,q.x)*(1.-smoothstep(chin-2.,chin+2.,y));
+}
 vec3 passing(vec3 under,vec2 p){
  float kind=visit.x,age=visit.y;
  if(kind<0.)return under;
@@ -419,12 +447,8 @@ void main(){
   float flick=gesture(lag,3.85,.46,.08,.64)-.29*gesture(lag,4.81,.28,.04,.52)
              +.74*gesture(lag,15.1,.67,.16,.82);
   q.x+=f*(17.*flick+8.+8.*sin(walk-2.*f))*spot(q,vec2(571,393),vec2(51,80));
-  // The throat opens to the sky. Continue the mane under the cheek
-  // so the head can occlude the collar as the viewer moves right.
-  float throat=981.-.56*max(0.,q.y-244.)+49.*smoothstep(284.,366.,q.y);
-  float cut=mix(990.,throat,smoothstep(201.,249.,q.y));
-  float edge=mix(cut,932.,smoothstep(368.,439.,q.y));
-  float horse=texture2D(masks,uv(q)).r*(1.-smoothstep(edge-2.,edge+2.,q.x));
+  // Project the chest and head separately so their overlap follows the eye.
+  float horse=texture2D(masks,uv(q)).r*chestCover(q);
   vec3 hide=texture2D(paint,uv(q)).rgb;
   col=mix(col,hide,horse);
 
@@ -454,9 +478,7 @@ void main(){
    // The noseband becomes more level as the muzzle faces the eye.
    face.y-=.23*look*clamp(face.x-1035.,-8.,43.)*smoothstep(253.,293.,y)*(1.-smoothstep(299.,333.,y));
    face.x+=(10.*twitch+2.*sin(5.*a))*spot(face,vec2(1003,136),vec2(16,21));
-   float left=976.+5.*smoothstep(174.,236.,y)+48.*clamp((y-249.)/56.,0.,1.);
-   float alpha=(1.-smoothstep(-2.,0.,edgeDist))*texture2D(masks,uv(face)).r*smoothstep(left-2.,left+2.,face.x)
-     *(1.-smoothstep(321.,338.,y));
+   float alpha=(1.-smoothstep(-2.,0.,edgeDist))*texture2D(masks,uv(face)).r*jawCover(face);
    // Dark return under the off-side blinker, revealed in three-quarter view.
    float returnMask=smoothstep(0.,.75,look)*smoothstep(207.,233.,y)*(1.-smoothstep(280.,300.,y))
       *smoothstep(0.,20.,u)*(1.-smoothstep(.81,.98,u/extentX));
