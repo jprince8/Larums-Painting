@@ -638,11 +638,13 @@ function passagePainter(T,number){
    cue(tip+.37,'in',.29,1.33)
    cue(tip+1.52,'drop',.45,1.23)
    if(i===cycle%2)cue(land+1.25,'reply',.87,.95)
-   if(i===0)cue(rise+.12,'quack',1.1,.97)
+   if(i!==cycle%2)cue(land+2.25,"quack",.85,1.06)
+   if(i===0)cue(rise+.12,"quack",1.15,.97)
+   else cue(rise+.72,"reply",1.04,1.06)
    for(let k=0;k<=steps;k++)cue(rise+k*stepTime,k%2?'in':'splash',.23-.021*k,1.49+.16*sin(k))
    for(let k=0;k<10;k++){
     cue(land-(k+1)/3.55,'wing',.55-.05*k,.95+.07*cos(k))
-    cue(rise+k/3.55,'wing',.69-.06*k,1+.09*sin(k))
+    cue(rise+k/3.55,'wing',2.05-.17*k,1+.09*sin(k))
    }
   }
   for(const at of [2,24,39,66])emit(t-at-(second?1:0),at%2?'call':'song',.87,440+320*sin(at+number),1+.09*cos(at+cycle))
@@ -683,7 +685,13 @@ function riverAudio(number){
   if(!bus){
    bus=ctx.createGain()
    bus.connect(ctx.destination)
-   bus.gain.setValueAtTime(0,now).linearRampToValueAtTime(.84,now+.55)
+   // Follow the seven-second reveal. Late taps and resumes need only a short fade.
+   const duration=Math.max(.55,7-time)
+   bus.gain.setValueAtTime(0,now)
+   for(let i=1;i<=32;i++){
+    const u=i/32
+    bus.gain.linearRampToValueAtTime(.84*u*u*(3-2*u),now+duration*u)
+   }
    play('bed0',.85,100,1,true)
    play('bed1',.8,780,.942,true)
    previous=time
