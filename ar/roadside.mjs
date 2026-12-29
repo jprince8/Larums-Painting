@@ -19,7 +19,7 @@ export function walkerPose(t,look=0){
  // Finish the lift before the muzzle can overlap the palm in the left view.
  const greeting=t+.48
  const hold=(a,b,c,d)=>smooth((greeting-a)/(b-a))*smooth((d-greeting)/(d-c))
- const gaze=hold(2.59,3.67,5.5,6.62)
+ const gaze=.5*hold(2.59,3.67,5.5,6.62)
  const chest=hold(2.74,3.89,5.31,6.47)
  const raise=hold(3.4,4.28,4.63,5.64)
  const bend=hold(3.34,4.2,4.71,5.55)
@@ -36,7 +36,24 @@ export function walkerPose(t,look=0){
  const elbow=link(shoulder,153,angle)
  const wrist=link(elbow,113,angle+flex)
  const tip=link(wrist,53,angle+flex+.14*raise)
- return {shoulder,elbow,wrist,tip,gaze,chest,raise,flex}
+ const headX=Math.max(shoulder[0]+30,953-11*(1+.58*look)-76*gaze)
+ return {shoulder,elbow,wrist,tip,gaze,chest,raise,flex,headX}
+}
+// Anchor each line to its own takeoff point. The road still carries
+// planted feet at 120 units/s. Each bird keeps its own fixed flight velocity.
+export function rookPose(age,i,look=0){
+ const launch=[2.78,3.19,3.74][i],t=age-launch,u=Math.max(0,t)
+ const groundX=1708+(i-1)*140-120*Math.min(age,launch)
+ const groundY=550+(.068+.042*look)*(groundX-720)
+ const start=.405-.024*i,away=u/(u+7)
+ const size=start/(1+1.65*away)
+ // Sample the same road disparity as the shader until liftoff.
+ // Then recede uniformly towards the sky plane along the flight line.
+ const f=Math.min(1,Math.max(0,(groundY-480)/217))
+ const depth=61-120*f*f*(3-2*f)
+ const x=groundX-[115,105,98.5][i]*u+look*(depth+(61-depth)*u/16)
+ const y=groundY-90*start-[40,33,32][i]*u
+ return {t,u,x,y,away,size}
 }
 export function roadside(T,sheet){
  const canvas=document.createElement('canvas')
@@ -69,7 +86,7 @@ export function roadside(T,sheet){
   // A shallow three-quarter view down the road. The near shoulder
   // and heel project left as the eye moves towards the horse's nose.
   const turn=1+.58*look
-  const {shoulder,elbow,wrist,tip,gaze,chest,raise}=walkerPose(t,look)
+  const {shoulder,elbow,wrist,tip,gaze,chest,raise,headX}=walkerPose(t,look)
   const cycle=t/1.28,phase=tau*cycle,scale=.312
   const hip=740+5*Math.cos(2*phase-.8),s=Math.cos(phase-.27)
   g.scale(scale,scale);g.translate(-890,-959)
@@ -131,7 +148,7 @@ export function roadside(T,sheet){
    }
    // Project the shadow under the brim and the lit edge of the nose
    // separately, so the profile turns through frontal without flipping.
-   const headX=953-11*turn-76*gaze
+
    g.save();g.translate(headX,297-12*gaze)
    g.rotate(.034*s-.074*turn-.155*gaze)
    g.fillStyle='#171317';g.beginPath();g.ellipse(0,1,53,54,0,0,tau);g.fill()
@@ -173,27 +190,20 @@ export function roadside(T,sheet){
    }
   })
  }
- function rook(age,i){
-  const t=age-[2.78,3.19,3.74][i],u=Math.max(0,t)
-  // Perspective shortens both the wing span and forward travel.
-  const away=1-Math.exp(-.138*u*u/(1+u))
-  const size=(.405-.024*i)/(1+1.94*away)
+ function rook(age,i,look){
+  const {t,u,x,y,away,size}=rookPose(age,i,look)
   const crouch=gesture(t,-.31,.19,.025,.12)
   const open=smooth((t+.095)/.21)
-  // Push off with the legs, accelerating into forward flight over
-  // the first two strokes. The canvas follows the centre of the flock.
-  const run=u-.32*(1-Math.exp(-u/.32))
-  const x=(i-1)*140*(1-.43*away)+34*(Math.max(0,age-3.23)-run)
-  // Climb clear of the horse before banking high over the roof.
-  const high=smooth((u-3.05)/4.25)
-  const arc=[441,389,364][i]*(1-Math.exp(-(.93+.065*i)*u))
-  const rise=arc*(1-high)+[505,489,506][i]*high+open*5*Math.sin(1.74*u+i)
+  const centre=1708-120*age+20*Math.max(0,age-3.23)
   const phase=tau*((2.68-.13*i)*u+.42*(1-Math.exp(-2.8*u))+.044*Math.sin(4*u+i)*open)
   // Rooks keep beating their wings. Ease the amplitude after the
   // hard launch strokes and stagger effort across the flock.
   const effort=1-.19*away+.075*away*Math.sin(3*u+i)
-  const y=-90*size-rise+open*size*11*Math.cos(phase-.35)
-  g.save();g.translate(x,y);g.scale(size,size)
+  g.save();g.translate(x-centre,y-695);g.scale(size,size)
+  if(u<.38){
+   g.save();g.globalAlpha=.38*(1-smooth(u/.38));g.fillStyle='#0e0b10'
+   g.beginPath();g.ellipse(0,90+u*95,118,15,0,0,tau);g.fill();g.restore()
+  }
   if(open<1){
    g.save();g.globalAlpha=1-open
    // Bend above the toes without shifting the point of contact.
@@ -206,7 +216,11 @@ export function roadside(T,sheet){
   }
   if(open>0){
    g.globalAlpha=open
-   g.rotate(.29*Math.exp(-u*1.9)-.18+.035*Math.sin(phase)*effort)
+   // Foreshorten the body along its heading. The near wing sweeps
+   // towards the eye while the far shoulder recedes above the back.
+   const yaw=.51+.19*look
+   g.rotate(.085+.023*Math.sin(phase)*effort)
+   g.scale(Math.cos(yaw),1)
    g.translate(-14,-20)
    // Sweep the wings back and fold on the recovery. The far wing
    // remains behind the head. The feather tips trail the shoulder.
@@ -217,7 +231,7 @@ export function roadside(T,sheet){
     const h=effort*Math.cos(a+.13*Math.sin(a))
     const sweep=effort*Math.sin(a-.32)
     g.save()
-    if(far){g.translate(-12,-6);g.globalAlpha*=.79}
+    if(far){g.translate(18,-16);g.globalAlpha*=.79}
     const top=smooth((h+.19)/.38)
     for(const up of [true,false]){
      const alpha=up?top:1-top
@@ -227,7 +241,7 @@ export function roadside(T,sheet){
      // Both wings trail the shoulder in the direction of the tail.
      // Use the separate upstroke and downstroke paintings at the turn.
      const width=(far?.63:.92)*reach
-     const skew=far?.37:-.08
+     const skew=(far?-.35:.65)*Math.sin(yaw)*(.52+.48*Math.abs(Math.sin(a)))
      g.transform(width,.075*sweep,(up?skew:-skew)-.14*sweep,span*(far?.86:1),0,0)
      if(up){
       g.translate(-1271,-537)
@@ -256,14 +270,14 @@ export function roadside(T,sheet){
  }
  return {texture,update(kind,age,look=0){
   if(kind<0)return
-  const key=kind===0?'tree':kind+'-'+Math.floor(age*60)+(kind===1?":"+Math.round(look*150):"")
+  const key=kind===0?'tree':kind+'-'+Math.floor(age*60)+":"+Math.round(look*150)
   if(key===last)return
   last=key
   g.clearRect(0,0,800,720)
   g.save();g.translate(400,703)
   if(kind===0)oak()
   else if(kind===1)walker(age,look)
-  else for(let i=2;i>=0;i--)rook(age,i)
+  else for(let i=2;i>=0;i--)rook(age,i,look)
   g.restore();texture.needsUpdate=true
  }}
 }

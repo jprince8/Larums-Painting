@@ -1,4 +1,4 @@
-import {roadside,encounter} from './roadside.mjs?v=turn2'
+import {roadside,encounter} from './roadside.mjs?v=line1'
 // All coordinates in the 1440 by 720 study, y down.
 const fragmentShader=`
 uniform sampler2D paint,sky,masks,atlas,passInk,verge;
@@ -195,9 +195,9 @@ vec3 carriage(vec2 v,float a,float t){
   if(reply>0.){
    // Shoulder, elbow and near grip share the rope solver's joint angles.
    vec2 shoulder=vec2(571,171);
-   vec2 elbow=shoulder+rot(vec2(-21,48),-.68*reply);
-   vec2 upper=shoulder+rot(v-shoulder,.68*reply);
-   vec2 fore=vec2(550,219)+rot(v-elbow,1.43*reply);
+   vec2 elbow=shoulder+rot(vec2(-21,48),-2.18*reply);
+   vec2 upper=shoulder+rot(v-shoulder,2.18*reply);
+   vec2 fore=vec2(550,219)+rot(v-elbow,1.72*reply);
    vec2 shaft=upper-vec2(571,171)-vec2(-21,48)*clamp(dot(upper-shoulder,vec2(-21,48))/2745.,0.,1.);
    float coat=1.-smoothstep(10.,17.,length(shaft));
    vec2 d=fore-vec2(550,219);
@@ -255,35 +255,22 @@ float jawCover(vec2 q){
  float chin=331.-6.*segment(q.x,1045.,1068.)-11.*segment(q.x,1068.,1082.);
  return smoothstep(x-1.8,x+1.8,q.x)*(1.-smoothstep(chin-2.,chin+2.,y));
 }
-// Integrated smoothstep so the flock banks without a velocity jump.
-float bank(float age,float start,float duration){
- float u=clamp((age-start)/duration,0.,1.);
- return duration*u*u*u*(1.-.5*u)+max(0.,age-start-duration);
-}
 vec3 passing(vec3 under,vec2 p){
  float kind=visit.x,age=visit.y;
  if(kind<0.)return under;
  float speed=kind==1.?roadSpeed-60.:roadSpeed;
- float start=kind==0.?1710.:kind==1.?1550.:1708.;
- float base=kind==0.?602.:kind==1.?554.:550.;
- float pathX=start-speed*age;
- float airborne=kind==2.?smoothstep(3.74,6.9,age):0.;
- if(kind==2.){
-  // Turn almost directly away after launch, then cross the skyline.
-  // Projected speed eases from 154 to 48 and back to 142 study px/s.
-  pathX-=34.*max(0.,age-3.23);
-  pathX+=106.*bank(age,3.74,2.46)-94.*bank(age,9.,6.);
- }
- float advance=grade()*(pathX-720.)*(1.-airborne);
+ float pathX=(kind==0.?1710.:1550.)-speed*age;
+ float base=kind==0.?602.:554.;
+ float advance=grade()*(pathX-720.);
  base+=advance;
  // Project about the ground contact. The team overtakes each subject
  // so it recedes towards the left, following the incline of the road.
  float size=1.+.00078*advance;
  // Road disparity at the feet, held rigid up the figure and trunk.
  float contact=mix(base,p.y,smoothstep(-42.,-5.,p.y-base));
- p.x-=look*mix(groundDepth(contact),61.,airborne);
+ p.x-=look*groundDepth(contact);
  vec2 local=p-vec2(pathX,base);
- if(kind==2.)local.y-=grade()*local.x*(1.-smoothstep(3.23,4.7,age));
+
  float planted=kind==1.?smoothstep(-58.,-9.,local.y):0.;
  // Keep the planted boot travelling exactly at road speed.
  local/=vec2(mix(size,1.,planted),size);
@@ -297,7 +284,7 @@ vec3 passing(vec3 under,vec2 p){
  }
  if(abs(local.x)>398.||local.y< -702.||local.y>16.)return under;
  vec4 dab=texture2D(passInk,(local+vec2(400.,703.))/vec2(800.,720.));
- dab.rgb*=1.+.45*airborne;
+
  float span=kind==1.?36.:kind==0.?181.:215.;
  float shadow=spot(local,vec2(0.,2.),vec2(span,9.));
  if(kind==0.){
@@ -305,7 +292,7 @@ vec3 passing(vec3 under,vec2 p){
   float dirt=texture2D(verge,vec2((p.x+(time-5.)*roadSpeed)/3840.,(base+local.y-360.)/464.)).r;
   dab.a*=1.-smoothstep(-18.,4.,local.y+clamp(dirt,0.,.6)*19.);
  }
- if(kind==2.)shadow*=1.-smoothstep(2.78,3.7,age);
+
  under*=1.-.56*shadow;
  return mix(under,dab.rgb*vec3(.85,.84,.9),dab.a);
 }
@@ -385,7 +372,7 @@ vec3 awakening(vec2 p,vec3 live){
  return base+(1.-base)*min(light,vec3(.98))*envelope;
 }
 vec3 drawRein(vec3 col,vec2 leather,int i){
- if(leather.x>555. && leather.x<1060. && leather.y>170. && leather.y<470.){
+ if(leather.x>555. && leather.x<1060. && leather.y>94. && leather.y<470.){
   vec2 span=i==0?ends.xy:ends.zw;
   float u=(leather.x-span.x)/(span.y-span.x);
   if(u<=0. || u>=1.)return col;
@@ -421,10 +408,19 @@ void main(){
 
  vec3 col=landscape(farP,motion);
  #ifdef FRONTAL
- col=passing(col,p);
+ if(visit.x!=2.)col=passing(col,p);
  #else
- col=passing(col,p);
+ if(visit.x!=2.)col=passing(col,p);
  #endif
+ // The rooks stay behind the entire team. Project each bird before
+ // compositing, so a change in ground slope cannot bend its flight.
+ if(visit.x==2.){
+  vec2 local=p-vec2(1708.-120.*visit.y+20.*max(0.,visit.y-3.23),695.);
+  if(abs(local.x)<398. && local.y<16. && local.y> -702.){
+   vec4 ink=texture2D(passInk,(local+vec2(400,703))/vec2(800,720));
+   col=mix(col,ink.rgb*vec3(.85,.84,.9)*(1.+.38*smoothstep(3.,9.,visit.y)),ink.a);
+  }
+ }
  // Shade the same moving road beneath the horse and wagon.
  if(p.y>475.){
   float contact=spot(h,vec2(765,602),vec2(257,89))+spot(v,vec2(344,567),vec2(169,70));
@@ -475,7 +471,7 @@ void main(){
   col+=(1.-col)*haze*(.74+.17*cos(phase)+1.1*pigment)*vec3(.36,.33,.32);
  }
  // The off-side strap disappears behind the neck and can reappear below the jaw.
- vec2 leather=vec2(planeX(p.x,vec2(587,4),vec2(1033,-120)),p.y);
+ vec2 leather=vec2(planeX(p.x,vec2(ends.x,4.-.052*(ends.x-594.)),vec2(ends.y,-120)),p.y);
  col=drawRein(col,vec2(planeX(p.x,vec2(647,2),vec2(1031,-94)),p.y),1);
  // Exhaled flecks detach from the moving nose and trail back in the air.
  if(p.x>822. && p.x<1340. && h.y>198. && h.y<420.){
@@ -671,7 +667,7 @@ function pose(seconds){
   return [375+1.8*sin(w-.4)+(x-375)*cos(pitch)-(y-451)*sin(pitch),
           451+bounce+(x-375)*sin(pitch)+(y-451)*cos(pitch)]
  }
- const lift=.68*reply,bend=1.43*reply
+ const lift=2.18*reply,bend=1.72*reply
  const hand=seat(571-21*cos(lift)+48*sin(lift)+34*cos(bend)+15*sin(bend)-9*pull,
                  171+21*sin(lift)+48*cos(lift)-34*sin(bend)+15*cos(bend)-23*pull)
  const elbow=.65*pull
