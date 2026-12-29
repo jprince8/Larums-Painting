@@ -264,7 +264,7 @@ export function closeRobin(renderer,oils,opening,eye){
   uniforms:{opening:{value:opening},feet:{value:feet}},
   vertexShader:`uniform mat4 opening;uniform vec3 feet;varying vec2 st;
    void main(){st=position.xy;
-    gl_Position=opening*vec4((feet.xy+st*vec2(116.,21.))/vec2(900.,600.),0.,1.);
+    gl_Position=opening*vec4((feet.xy+st*vec2(116.,21.)/3.)/vec2(900.,600.),0.,1.);
    }`,
   fragmentShader:`uniform vec3 feet;varying vec2 st;
    void main(){gl_FragColor=vec4(.09,.05,.03,feet.z*.6*exp(-dot(st,st)*19.));}`
@@ -278,7 +278,7 @@ export function closeRobin(renderer,oils,opening,eye){
   viewer.copy(eye).multiplyScalar(900)
   // Hold the feet on the lower rail. The bird starts deep in the wood,
   // brakes as it lands, then launches up and across the viewer's eye.
-  const size=1.24
+  const size=1.24*(1+2*smooth(u,off,off+.32))/3
   const h=Math.max(0,u-off),approach=Math.pow(h/.52,1.55)
   const factor=1-13/viewer.z
   origin.set(x-450,300-y+57*(size-1)*q,0)
@@ -286,7 +286,7 @@ export function closeRobin(renderer,oils,opening,eye){
   // The perch is a point on the live birch surface. Keep both feet
   // there until the first wing stroke, then ease into the approach.
   const lift=smooth(q,0,.45)
-  const small=.118/3
+  const small=.118
   const scale=small+(size-small)*(.21*q+.79*smooth(q,.46,1))
   const twig=V().fromArray(launchPoint)
   twig.y+=57*small

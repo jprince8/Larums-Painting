@@ -129,8 +129,7 @@ export function paintedRobin(renderer,opening,eye){
  camera.projectionMatrix.makeScale(2/span,2/span,-1/80)
  function draw({pos,wings,phase}){
   const z=pos[2]/900,w=eye.z-z
-  // Shrink around the feet as the wings fold on either branch.
-  const size=span*(1-z/1.1)*eye.z/w*((1+2*wings)/3)
+  const size=span*(1-z/1.1)*eye.z/w
   sprite.scale.set(size/900,size/600,1)
   sprite.position.set((pos[0]*eye.z-900*eye.x*z)/(900*w),(pos[1]*eye.z-900*eye.y*z)/(600*w),0)
   point.set(0,.26*scale,0)
