@@ -1,12 +1,12 @@
-# Larums Painting
+# [Larums Paintings](https://jprince8.github.io/Larums-Painting/)
 
-[Autumn Water](https://jprince8.github.io/Larums-Painting/) follows a woodland river through a minute of moving water, wind and wildlife, with sound.
+[Autumn Water](https://jprince8.github.io/Larums-Painting/autumn.html) follows a woodland river through a minute of moving water, wind and wildlife, with sound.
 
 [Evening Passage](https://jprince8.github.io/Larums-Painting/evening.html) follows sailing junks at sunset. Gulls glide past drifting clouds as the boats roll independently. Listen for faint creaks and fluttering canvas beyond the wash of water.
 
-Click or tap a painting to start it, or focus it and press Enter or Space. Use the arrows near the screen edges or the left and right arrow keys to switch paintings. The frames turn sideways on portrait phones.
+Click or tap a painting to start it, or focus it and press Enter or Space. Use browser Back to return to the gallery and choose another painting. The frames turn sideways on portrait phones.
 
-Both paintings run in a WebGL 2 browser. To use the gallery offline, save `index.html` and `evening.html` in the same folder. Each also works on its own. Autumn Water includes Three.js and its MIT licence notice.
+Both paintings run in a WebGL 2 browser. For offline viewing, save `autumn.html` and `evening.html`. Each works on its own. Autumn Water includes Three.js and its MIT licence notice.
 
 ## Evening Passage recordings
 
@@ -20,11 +20,11 @@ Freesound [CC0](https://creativecommons.org/publicdomain/zero/1.0/) recordings, 
 
 The whale effects also use excerpts of *Flipper Slap* and *Vocals and wheeze-blow*, recorded by NPS / C. Gabriele in [Glacier Bay National Park and Preserve](https://www.nps.gov/glba/learn/nature/soundclips.htm). The mix combines filtered humpback sounds with the water recordings above. It recreates the breach from separate recordings.
 
-[View Autumn Water in AR](https://jprince8.github.io/Larums-Painting/ar/) on a phone in landscape. Allow camera access if prompted and frame the original painting or the [reference image](ar/target.jpg) on a second screen. Recognition runs on the device using MindAR 1.2.5 and Three.js 0.160.0. The one-minute film uses an earlier animation export. If the browser blocks sound, tap once in the camera view to enable it. Use browser Back to return to the gallery.
+## One camera for both paintings
 
-The AR icon opens the camera directly with 3D parallax and painting-only tracking. Camera images stay on the device. With all four corners visible, the overlay follows the tracker directly. For cropped views, smoothing depends on how much of the painting extends beyond the screen. Run `node tests/motion.mjs` to check tracking.
+Choose [Open camera](https://jprince8.github.io/Larums-Painting/ar/) on the gallery page. Allow camera access, then point at either painting. You can also use the [Autumn Water reference](ar/target.jpg) or [Evening Passage reference](ar/evening.jpg) on a second screen. Move between paintings without leaving the camera. Each animation pauses while out of view. Tap the camera view if the browser asks you to enable sound. Use browser Back to return to the gallery.
 
-[View Evening Passage in AR](https://jprince8.github.io/Larums-Painting/ar/?painting=evening) uses a two-minute loop with two whale visits. Try the [unframed reference](ar/evening.jpg) on another screen.
+Recognition runs on the device with MindAR and Three.js. Camera images stay on the device. The shared target file contains the full view and seven details for each painting. Only one painting is tracked at a time. Its animation loads on first recognition. Both paintings use 3D parallax and painting-only tracking. Run `node tests/motion.mjs` to check the close-up smoothing and full-view tracking.
 
 ## Automatic visits
 

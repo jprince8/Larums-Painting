@@ -1,5 +1,5 @@
 const rate=32000;
-import {pose,entry,leadIn,duration} from './flight.mjs?v=budget1';
+import {pose,entry,leadIn,duration} from './flight.mjs?v=gallery1';
 import {touchdown,leave,perch,off,end,beat} from './visit.mjs';
 export const soundEnd=touchdown+end;
 export function flightSounds(){

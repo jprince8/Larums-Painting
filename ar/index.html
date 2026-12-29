@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Autumn Water · Larums</title>
+<title>Larums Paintings · AR</title>
 <style>
 body{margin:0;background:#101b19;color:#fff8e4;font:16px/1.45 system-ui;text-align:center}
 #view,main,header{position:fixed;inset:0;overflow:hidden}
@@ -19,132 +19,147 @@ span{display:inline-block}
 <script type="importmap">{"imports":{"three":"./three.module.js","three/addons/renderers/CSS3DRenderer.js":"./CSS3DRenderer.js"}}</script>
 <div id="view"></div>
 <header role="status"><span>Opening camera…</span></header>
-<main hidden><p role="alert"></p><button>Try again</button><a href="../">Back to painting</a></main>
+<main hidden><p role="alert"></p><button>Try again</button><a href="../">Back to gallery</a></main>
 <script type="module">
-const evening=new URLSearchParams(location.search).get('painting')==='evening'
 const $=s=>document.querySelector(s),hint=$('header')
-const aim=evening?'Aim at the sails or boats':'Aim at the trees or river'
-if(evening){
- document.title='Evening Passage · Larums'
- $('main a').href='../evening.html'
-}
 $('button').onclick=()=>location.reload()
-let ar,visit,spray,found=false
-const film=document.createElement('video')
-film.loop=film.playsInline=true
-film.preload='metadata'
-film.src=evening?'./ocean.mp4?v=minute1':'./river.mp4'
-let needsSound=false
-function showHint(){
- hint.hidden=found&&!needsSound
- $('header span').textContent=found?'Tap anywhere for sound':aim+' • Step back if needed'
+const scenes=new Map()
+let ar,active,closed=false
+function status(message){
+ hint.hidden=!message
+ $('header span').textContent=message||''
 }
-addEventListener('pagehide',()=>{
-  found=false
-  spray?.clear()
-  visit?.dispose()
-  film.pause()
-  ar?.controller?.stopProcessVideo()
-  ar?.video?.srcObject?.getTracks().forEach(t=>t.stop())
-})
+function pause(scene){
+ scene.film.pause()
+ scene.visit?.pause()
+ scene.spray?.clear()
+}
+function release(){
+ if(!active)return
+ const {scene}=active
+ active=null
+ scene.track?.(null)
+ scene.opacity=0
+ pause(scene)
+ status('Point at either painting')
+}
+function stop(){
+ closed=true
+ release()
+ for(const scene of scenes.values())scene.visit?.dispose()
+ ar?.renderer.setAnimationLoop(null)
+ ar?.controller?.stopProcessVideo()
+ ar?.video?.srcObject?.getTracks().forEach(t=>t.stop())
+}
+addEventListener('pagehide',stop)
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 function fail(message){
-  found=false
-  spray?.clear()
-  visit?.dispose()
-  ar?.video?.srcObject?.getTracks().forEach(t=>t.stop())
-  film.pause()
-  $('main').hidden=false
-  $('p').textContent=message
-  hint.hidden=true
-  ar?.renderer.setAnimationLoop(null)
-  ar?.controller?.stopProcessVideo()
+ stop()
+ $('main').hidden=false
+ $('p').textContent=message
+ status(null)
 }
+function resume(scene){
+ if(active?.scene!==scene||!scene.track||document.hidden||closed)return
+ const {film,visit}=scene
+ visit?.resume()
+ film.play().then(()=>{
+  if(active?.scene!==scene)return
+  scene.needsSound=film.muted||visit?.soundBlocked()
+  status(scene.needsSound?'Tap anywhere for sound':null)
+ }).catch(e=>{
+  if(active?.scene!==scene||e.name==='AbortError')return
+  if(e.name!=='NotAllowedError'||film.muted)return fail('Unable to play the animation. Please try again.')
+  film.muted=true
+  resume(scene)
+ })
+}
+$('#view').addEventListener('click',()=>{
+ const scene=active?.scene
+ if(!scene?.needsSound)return
+ scene.film.muted=false
+ resume(scene)
+})
+document.addEventListener('visibilitychange',()=>{
+ if(!active)return
+ if(document.hidden)pause(active.scene)
+ else resume(active.scene)
+})
 try{
  if(!navigator.mediaDevices?.getUserMedia)throw Error('Open this link in Safari or Chrome to use the camera.')
- const [{frameAssist},{breachAge},effect,T,{MindARThree},{makeRelief}]=await Promise.all([
-  import('./corners.mjs?v=budget1'),import('./timing.mjs?v=minute1'),
-  evening?import('./spill.mjs'):import('./encounter.mjs?v=direct1'),
+ const [{trackPainting},{breachAge},T,{MindARThree},{makeRelief}]=await Promise.all([
+  import('./corners.mjs?v=gallery1'),import('./timing.mjs?v=minute1'),
   import('three'),import('./mindar-image-three.prod.js'),import('./parallax.mjs?v=minute1')
  ])
- if(evening)spray=effect.arSpray()
- window.dispatchEvent(new CustomEvent("film-ready",{detail:film}))
- const texture=new T.VideoTexture(film)
- texture.colorSpace=T.SRGBColorSpace
- const paint=new T.MeshBasicMaterial({map:texture,transparent:true,opacity:0})
- ar=new MindARThree({container:$('#view'),imageTargetSrc:evening?'./evening.mind':'./sections.mind',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
- // A phone may report 3–4 physical pixels per CSS pixel. Match the
- // overlay to the film resolution without supersampling the camera.
+ ar=new MindARThree({container:$('#view'),imageTargetSrc:'./gallery.mind',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
  ar.renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,1440/Math.max(innerWidth,innerHeight)))
- visit=evening?null:effect.encounter(ar)
- // A new page may have no audio activation even after the gallery tap.
- // Keep tracking and animation running if the browser requires a gesture.
- function resumePainting(){
-  if(!found||document.hidden)return
-  visit?.resume()
-  film.play().then(()=>{
-   if(found&&visit?.soundBlocked()){needsSound=true;showHint()}
-  }).catch(e=>{
-   if(!found||e.name==='AbortError')return
-   if(e.name!=='NotAllowedError'||film.muted)return fail('Unable to play the animation. Please try again.')
-   film.muted=needsSound=true
-   showHint()
-   resumePainting()
+ // Fetch the matching artwork on first sight. Retain its paused position
+ // when changing paintings or briefly losing a detail.
+ function sceneFor(evening){
+  if(scenes.has(evening))return scenes.get(evening)
+  const film=document.createElement('video')
+  film.loop=film.playsInline=true
+  film.preload='auto'
+  film.src=evening?'./ocean.mp4?v=minute1':'./river.mp4'
+  const texture=new T.VideoTexture(film)
+  texture.colorSpace=T.SRGBColorSpace
+  const scene={film,texture,opacity:0}
+  scenes.set(evening,scene)
+  scene.ready=Promise.all([makeRelief(evening,texture),
+   evening?import('./spill.mjs'):import('./encounter.mjs?v=gallery1')
+  ]).then(([relief,effect])=>{
+   if(closed)return
+   if(evening)scene.spray=effect.arSpray()
+   else scene.visit=effect.encounter(ar,texture)
+   scene.track=trackPainting(T,ar,relief)
   })
+  return scene
  }
- $('#view').addEventListener('click',()=>{
-  if(!found||!needsSound)return
-  film.muted=needsSound=false
-  showHint()
-  resumePainting()
- })
- document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){visit?.pause();spray?.clear();film.pause()}
-  else resumePainting()
- })
- // Offsets use full-image
- // coordinates from top left, while Three uses a centred, y-up plane.
+ // Each half of gallery.mind contains the full painting and seven crops.
  const regions=[[0,0,1],[0,0,.6],[.4,0,.6],[0,.4,.6],[.4,.4,.6],[.2,.2,.6],[0,.4,.5],[.34,.57,.34]]
- let active=null
- regions.forEach(([x,y,size],index)=>{
-  const anchor=ar.addAnchor(index)
-  const plane=new T.Mesh(new T.PlaneGeometry(1/size,2/(3*size)),paint)
+ for(const evening of [false,true])regions.forEach(([x,y,size],index)=>{
+  const anchor=ar.addAnchor(index+(evening?regions.length:0))
+  const plane=new T.Mesh(new T.PlaneGeometry(1/size,2/(3*size)))
   plane.position.set((.5-x-size/2)/size,(y+size/2-.5)*2/(3*size),0)
   plane.visible=false
   anchor.group.add(plane)
   anchor.onTargetFound=()=>{
-   if(active) active.visible=false
-   active=plane
-   plane.visible=found=true
-   showHint()
-   resumePainting()
+   if(closed)return
+   const scene=sceneFor(evening)
+   if(active?.scene===scene){active.plane=plane;return}
+   release()
+   active={scene,plane}
+   status(evening?'Opening Evening Passage…':'Opening Autumn Water…')
+   scene.ready.then(()=>{
+    if(active?.scene!==scene)return
+    window.dispatchEvent(new CustomEvent('film-ready',{detail:scene.film}))
+    resume(scene)
+   }).catch(()=>{if(active?.scene===scene)fail('Unable to load the painting. Check your connection and try again.')})
   }
-  anchor.onTargetLost=()=>{
-   if(active!==plane)return
-   active=null
-   plane.visible=found=false
-   paint.opacity=0
-   showHint()
-   spray?.clear()
-   visit?.pause()
-   film.pause()
-  }
+  anchor.onTargetLost=()=>{if(active?.plane===plane)release()}
  })
- const [relief]=await Promise.all([makeRelief(evening,texture),ar.start()])
- const assist=frameAssist(T,ar,paint,false,evening,relief)
- showHint()
- ar.renderer.setAnimationLoop(()=>{
-  if(found && film.readyState>=2) paint.opacity=Math.min(1,paint.opacity+.05)
-  const now=performance.now()
-  const overlay=assist(active,now)
-  ar.renderer.render(ar.scene,ar.camera)
-  visit?.draw(now,overlay,active)
-  if(spray&&found&&!document.hidden){
-   spray.update(breachAge(film.currentTime),overlay?.visible&&((u,v)=>{
-    const point=new T.Vector3(u-.5,.5-v,0).applyMatrix4(overlay.matrix).project(ar.camera)
-    return [(1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2]
-   }))
+ await ar.start()
+ if(closed)stop()
+ else if(!active)status('Point at either painting')
+ if(!closed)ar.renderer.setAnimationLoop(()=>{
+  const scene=active?.scene
+  if(!scene?.track||document.hidden){ar.renderer.clear();return}
+  const {film,texture,visit,spray}=scene
+  if(film.readyState>=2){
+   scene.opacity=Math.min(1,scene.opacity+.05)
+   // Some mobile decoders stop delivering video frame callbacks under
+   // load. Refresh from the playback clock if the texture falls behind.
+   const frame=Math.floor(film.currentTime*30)
+   if(frame!==scene.frame){scene.frame=frame;texture.needsUpdate=true}
   }
+  const now=performance.now()
+  const overlay=scene.track(active.plane,now,scene.opacity)
+  ar.renderer.render(ar.scene,ar.camera)
+  visit?.draw(now,overlay,active.plane)
+  if(spray)spray.update(breachAge(film.currentTime),overlay?.visible&&((u,v)=>{
+   const point=new T.Vector3(u-.5,.5-v,0).applyMatrix4(overlay.matrix).project(ar.camera)
+   return [(1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2]
+  }))
  })
 }catch(e){
  fail(e?.message||'Allow camera access for this site in your browser, then try again.')

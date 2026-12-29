@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {fit} from '../ar/corners.mjs'
+import {fit} from './frame-fit.mjs'
 
 // A flat control must never pull the painting away from its tracked pose.
 const w=1000,h=700,pixels=new Uint8ClampedArray(w*h*4).fill(145)

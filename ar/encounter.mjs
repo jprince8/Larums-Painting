@@ -1,14 +1,14 @@
 import * as T from 'three'
 import {flightClock} from './flight-clock.mjs?v=minute1'
-import {flight,entry,leadIn,duration} from './flight.mjs?v=budget1'
-import {flightSounds,soundEnd} from './flight-sounds.mjs?v=budget1'
+import {flight,entry,leadIn,duration} from './flight.mjs?v=gallery1'
+import {flightSounds,soundEnd} from './flight-sounds.mjs?v=gallery1'
 import {closeRobin} from './robin.mjs'
 import {touchdown} from './visit.mjs'
 import {eyeFromPose,reference} from './relief.mjs?v=banks1'
 
 // One clock for the flypast, propeller, landing and robin. The river film
 // loops independently and may wrap while the visit is in progress.
-export function encounter(ar){
+export function encounter(ar,river){
  const {renderer}=ar
  const opening=new T.Matrix4(),eye=new T.Vector3(0,0,reference)
  const oils=new T.TextureLoader().load(new URL('./impasto.webp',import.meta.url).href)
@@ -70,7 +70,7 @@ export function encounter(ar){
   try{
    renderer.clearDepth()
    if(age<33){
-    car??=flight(renderer,oils,opening,eye)
+    car??=flight(renderer,oils,opening,eye,river)
     car(age)
    }else{
     bird??=closeRobin(renderer,oils,opening,eye)

@@ -38,49 +38,6 @@ body{
  @keyframes appear{from{opacity:0;transform:translateY(8px)}}
 }
 </style>
-<style>
-body{--button:clamp(44px,5vmin,56px);--gutter:calc(var(--button) + 6px)}
-#painting,.gallery{grid-area:1/1}
-#painting{width:min(calc(100% - 2 * var(--gutter)),calc((var(--height) - var(--top) - var(--bottom))*1610 / 1110))}
-.gallery{position:relative;z-index:2;pointer-events:none;display:flex;align-items:center;justify-content:space-between;
- width:100%;min-width:0}
-@media (orientation:portrait) and (pointer:coarse), (orientation:portrait) and (max-width:600px){
- #painting{width:min(calc(var(--height) - var(--top) - var(--bottom) - 2 * var(--gutter)),calc(100% * 1610 / 1110))}
- .gallery{width:calc(var(--height) - var(--top) - var(--bottom));transform:rotate(90deg)}
-}
-.gallery a{pointer-events:auto;display:grid;place-items:center;touch-action:manipulation;
- color:#ffedc8;width:var(--button);height:clamp(56px,10vmin,96px);
- -webkit-tap-highlight-color:transparent;transition:opacity .34s}
-.gallery svg{box-sizing:border-box;width:clamp(31px,4.4vmin,46px);height:auto;padding:8px;
- background:rgba(33,20,11,.79);border-radius:50%;border:1px solid #f0ce9299;box-shadow:0 2px 7px #170c065e}
-.gallery a:focus-visible{outline:2px solid #fff3cf;outline-offset:-3px;border-radius:22px}
-body:has(.live) .gallery a:not(:focus-visible,:hover){opacity:.53}
-.gallery a:hover svg,.gallery a:focus-visible svg{background:#2c1a0c;border-color:#fff2d4}
-@media(prefers-reduced-motion:reduce){.gallery a{transition:none}}
-</style>
-<style>
-#ar-link{position:fixed;z-index:4;top:var(--top);right:var(--right);display:flex;align-items:center;gap:8px;
- box-sizing:border-box;width:44px;height:44px;justify-content:center;border:1px solid #f0ce9299;border-radius:24px;
- color:#ffedc8;background:#21140be8;text-decoration:none;font:16px Georgia,serif}
-#ar-link:hover,#ar-link:focus-visible{border-color:#fff2d4;background:#392617}
-@media (orientation:portrait) and (pointer:coarse), (orientation:portrait) and (max-width:600px){
- #ar-link{top:auto;bottom:var(--bottom);transform-origin:bottom right;transform:rotate(90deg) translateY(100%)}
-}
-</style>
-<a id="ar-link" href="./ar/?painting=evening" aria-label="View in AR" title="View in AR"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 8V4h5m10 0h5v4m0 8v4h-5M7 20H2v-4"/><circle cx="12" cy="12" r="5"/></svg></a>
-<nav class="gallery" aria-label="Paintings">
-<a href="index.html" aria-label="Previous painting, Autumn Water" title="Autumn Water"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 2 5 10l8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-<a href="index.html" aria-label="Next painting, Autumn Water" title="Autumn Water"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 2 8 8-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-</nav>
-<script>
-document.addEventListener('keydown',e=>{
- if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||e.defaultPrevented)return;
- if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
-  e.preventDefault();
-  document.querySelectorAll('.gallery a')[Number(e.key==='ArrowRight')].click()
- }
-});
-</script>
 <div id="painting" tabindex="0" role="button" aria-label="Bring the seascape to life with sound">
 <script>
 (()=>{
