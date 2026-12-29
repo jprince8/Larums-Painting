@@ -122,3 +122,59 @@ export function fit(data,w,h,q,history=null,now=0,gilt=false){
  const result=edges.map((e,i)=>intersect(edges[(i+3)%4],e)).map(p=>map(p.x,p.y))
  return result.every((p,i)=>distance(p,q[i])<Math.min(lengths[i],lengths[(i+3)%4])*.22)?result:null
 }
+
+
+// Evening Passage only. Measure the gilt recess on the raw camera
+// image, before the artwork is composited, in uncropped video pixels.
+export function giltAlignment(){
+ const canvas=document.createElement('canvas')
+ const ctx=canvas.getContext('2d',{willReadFrequently:true})
+ const history=Array.from({length:4},()=>({seen:-Infinity,line:null}))
+ let sampled=null,prior=null,last=0,updated=0,goal=null,correction=null
+ function reset(){
+  history.forEach(state=>{state.seen=-Infinity;state.line=null})
+  sampled=goal=correction=null
+  last=updated=0
+ }
+ return (plane,video,q,stable,now,w,h,sx,sy)=>{
+  if(!plane){prior=null;reset();return}
+  if(now-updated>350)reset()
+  if(prior!==plane)reset()
+  prior=plane
+  const dt=Math.min(50,now-updated)
+  updated=now
+  const whole=q.every(p=>Math.abs(p.x-w/2)<=sx&&Math.abs(p.y-h/2)<=sy)
+  // A correction measured before a large tracker update would otherwise
+  // be applied to a different pose until the next scheduled readback.
+  const changed=whole&&sampled&&q.some((p,i)=>distance(p,sampled[i])>3)
+  // Skip pixel readback when the visible camera area is all canvas.
+  if(ctx&&(!last||now-last>=110||(changed&&now-last>=65))){
+   sampled=q
+   last=now
+   const near=q.some((p,i)=>{
+    const b=q[(i+1)%4]
+    return Math.min(p.x,b.x)<w+48 && Math.max(p.x,b.x)>-48 &&
+           Math.min(p.y,b.y)<h+48 && Math.max(p.y,b.y)>-48
+   })
+   let measured=null
+   if(near){
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+    ctx.drawImage(video,0,0,w,h)
+    measured=fit(ctx.getImageData(0,0,w,h).data,w,h,q,history,now,true)
+   }
+   goal=measured?.map((p,i)=>sub(p,q[i]))
+  }
+  if(!correction)correction=q.map(()=>({x:0,y:0}))
+  const alpha=1-Math.exp(-dt/(goal?145:220))
+  correction.forEach((p,i)=>{
+   const x=(goal?.[i].x??0)-p.x,y=(goal?.[i].y??0)-p.y
+   // Fully visible paintings follow the camera directly. For cropped
+   // views, limit the rate at which a new edge can shift the overlay.
+   const gain=whole?1:Math.min(alpha,.065*dt/Math.max(.001,Math.hypot(x,y)))
+   p.x+=gain*x;p.y+=gain*y
+  })
+  if(!goal&&correction.every(p=>Math.hypot(p.x,p.y)<.2)){correction=null}
+  if(!correction)return stable
+  return stable.map((p,i)=>({x:p.x+correction[i].x,y:p.y+correction[i].y}))
+ }
+}

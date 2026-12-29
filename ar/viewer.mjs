@@ -159,7 +159,7 @@ session.unlock(false)
 try{
  if(!navigator.mediaDevices?.getUserMedia)throw Error('Open this link in Safari or Chrome to use the camera.')
  const [{trackPainting},{breachAge},T,{MindARThree},{makeRelief}]=await Promise.all([
-  import('./corners.mjs?v=gallery1'),import('./timing.mjs?v=two120'),
+  import('./corners.mjs?v=gilt1'),import('./timing.mjs?v=two120'),
   import('three'),import('./mindar-image-three.prod.js'),import('./parallax.mjs?v=glow1')
  ])
  ar=new MindARThree({container:$('#view'),imageTargetSrc:'./gallery.mind?v=caravan32',maxTrack:1,warmupTolerance:2,missTolerance:3,filterBeta:100,uiLoading:'no',uiScanning:'no',uiError:'no'})
@@ -186,12 +186,13 @@ try{
   film.addEventListener('playing',()=>{scene.retrying=false})
   scenes.set(evening,scene)
   scene.ready=Promise.all([makeRelief(evening,texture),
-   evening?import('./spill.mjs'):import('./encounter.mjs?v=session1')
-  ]).then(([relief,effect])=>{
+   evening?import('./spill.mjs'):import('./encounter.mjs?v=session1'),
+   evening?import('./frame-fit.mjs?v=gilt1'):null
+  ]).then(([relief,effect,frame])=>{
    if(closed)return
    if(evening)scene.spray=effect.arSpray()
    else scene.visit=effect.encounter(ar,relief.eye,film,session.context)
-   scene.track=trackPainting(T,ar,relief)
+   scene.track=trackPainting(T,ar,relief,frame?.giltAlignment())
   })
   return scene
  }

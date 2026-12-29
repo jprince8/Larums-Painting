@@ -36,7 +36,7 @@ export function quad(T,[a,b,c,d]){
 
 // MindAR centres a cover-sized camera feed behind the WebGL canvas.
 // Keep measurements in the uncropped camera frame until the final projection.
-export function trackPainting(T,ar,relief){
+export function trackPainting(T,ar,relief,refine=null){
  const smooth=visibleMotion()
  const overlay=relief.group
  overlay.matrixAutoUpdate=overlay.frustumCulled=overlay.visible=false
@@ -44,7 +44,7 @@ export function trackPainting(T,ar,relief){
  const local=new T.Matrix4().set(1,0,0,.5, 0,-1,0,.5, 0,0,1,0, 0,0,0,1)
  return (plane,now,opacity)=>{
   overlay.visible=false
-  if(!plane){smooth(null);return}
+  if(!plane){smooth(null);refine?.(null);return}
   const video=ar.video
   if(video.readyState<2)return
   const w=Math.min(960,video.videoWidth),h=Math.round(w*video.videoHeight/video.videoWidth)
@@ -57,7 +57,8 @@ export function trackPainting(T,ar,relief){
    return {x:w/2+p.x*sx,y:h/2-p.y*sy}
   })
   const stable=smooth(q,now,plane.parent.matrix,w,h,sx,sy)
-  const points=stable.map(p=>({x:(p.x-w/2)/sx,y:(h/2-p.y)/sy}))
+  const aligned=refine?refine(plane,video,q,stable,now,w,h,sx,sy):stable
+  const points=aligned.map(p=>({x:(p.x-w/2)/sx,y:(h/2-p.y)/sy}))
   overlay.matrix.copy(ar.camera.projectionMatrixInverse).multiply(quad(T,points)).multiply(local)
   relief.update(plane,now,opacity)
   overlay.matrixWorldNeedsUpdate=true
