@@ -31,7 +31,8 @@ for(const number of [1,2]){
    hasWave(at+.12,d.x-3*d.dir,d.y+(k%2?1:-1),.12)
   }
   const swim=Array.from({length:60},(_,j)=>duck(landing(i)+j*(takeoff(i)-landing(i))/60,i))
-  assert(swim.some(d=>d.facing<-.9)&&swim.some(d=>d.facing>.9))
+  if(number===2&&i===1)assert(swim.every(d=>d.facing>0))
+  else assert(swim.some(d=>d.facing<-.9)&&swim.some(d=>d.facing>.9))
   assert(Math.max(...swim.map(d=>d.y))-Math.min(...swim.map(d=>d.y))>7)
   update(period-.1)
   assert(impacts.every(x=>x===0))
@@ -52,6 +53,41 @@ for(const number of [1,2]){
   }
   assert(clearance>25,`Bird ${i} clearance ${clearance}`)
  }
+ // Compare the two birds across repeat visits. They must have quiet
+ // stretches, different feeding times and a stable departure position.
+ const launch=[0,1].map(i=>duck(takeoff(i),i))
+ let lastRoute
+ for(let visit=0;visit<5;visit++){
+  update(period*visit+9)
+  let simultaneous=0,quiet=0,closest=Infinity
+  const route=[]
+  for(let t=landing(1);t<takeoff(0)-.3;t+=.05){
+   const a=duck(t,0),b=duck(t,1)
+   closest=Math.min(closest,Math.hypot(a.x-b.x,a.y-b.y))
+   if(a.dip>.4&&b.dip>.4)simultaneous++
+   if(a.dip===0&&b.dip===0)quiet++
+   route.push(a.x,b.x)
+  }
+  assert(closest>25,'birds overlap '+closest)
+  assert(quiet>route.length*.27)
+  assert(simultaneous<5)
+  if(lastRoute)assert(route.some((x,j)=>Math.abs(x-lastRoute[j])>2))
+  lastRoute=route
+  for(const i of [0,1]){
+   const d=duck(takeoff(i),i)
+   assert(Math.hypot(d.x-launch[i].x,d.y-launch[i].y)<.001)
+   let prev=duck(landing(i),i),longest=0,rest=0
+   for(let t=landing(i);t<takeoff(i);t+=.05){
+    const cur=duck(t,i)
+    assert(Math.hypot(cur.x-prev.x,cur.y-prev.y)<2.1)
+    rest=cur.dip===0?rest+.05:0
+    longest=Math.max(longest,rest)
+    prev=cur
+   }
+   assert(longest>(number===1?5:3))
+  }
+ }
+ update(9)
  const far=view(when(number===1?9:25))
  assert(far.x>(number===1?720:120)&&far.x<(number===1?800:262))
  assert(view(number===1?finish-.1:start+.1).y>800)

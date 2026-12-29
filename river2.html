@@ -218,8 +218,38 @@ function passagePainter(T,number){
  }
  // Mallards. The shoulder and the hand articulate with a phase delay as
  // in minute/birds.js, grouped into a single painted fan.
- // Two gentle circuits on the longer wait, a single turn on the short one.
- // Keep the launch point fixed as the boat approaches.
+ // Each track records seconds after landing, distance along the river and
+ // cross-current drift. Both ends stay fixed for the landing and launch.
+ const swims=second?[
+  {path:[[0,0,0],[1,25,2],[2.9,54,8],[3.9,57,11],[6.4,38,14],[7.6,37,10],[9.6,76,3],[10.75,89,0]],
+   turns:[[3.85,7.16]],actions:[[1.8,.86,-.67],[5.6,.93,1],[7.9,1.24,-1]]},
+  {path:[[0,0,0],[1,27,-3],[2.7,39,-7],[4.7,42,-8],[6.8,64,-6],[8.9,74,1],[10.42,89,0]],
+   turns:[],actions:[[2.18,1.38,1],[4.02,.52,.32],[6.75,1.42,-.8]]}
+ ]:[
+  {path:[[0,0,0],[1.2,31,3],[4.8,65,7],[7.5,68,9],[11.4,42,18],[15,38,16],
+    [19,42,13],[24,94,4],[27.4,99,3],[32,104,9],[35,101,5],[37.67,113,0]],
+   turns:[[7.5,15.6]],actions:[[3.9,1.8,-.72],[6,1.22,1],[12.75,.81,.88],[14.1,1.4,1],
+    [20,2.4,-.6],[25.7,1.12,.54],[30.33,1.66,1],[34.9,1.78,-1]]},
+  {path:[[0,0,0],[1.6,33,-2],[5.8,40,-3],[11.5,92,-12],[16,101,-10],
+    [20.1,79,-4],[23.6,53,-6],[25,51,-8],[29,87,-11],[33.6,98,-5],[35.57,113,0]],
+   turns:[[16,24.8]],actions:[[2.5,1.45,1],[4.35,.67,.86],[8.5,1.9,-.62],
+    [18.9,.96,-.67],[20.36,1.04,1],[27.2,1.45,-.8],[29.55,1.54,-.46],[32.75,1.2,.9]]}
+ ]
+ let cycle=0
+ // Shape-preserving Hermite tangents ease to a stop at changes of direction.
+ function drift(track,age,key){
+  let i=0
+  while(i<track.length-2&&track[i+1][0]<age)i++
+  const slope=j=>(track[j+1][key]-track[j][key])/(track[j+1][0]-track[j][0])
+  function tangent(j){
+   if(!j)return key===1?37.73:0
+   if(j===track.length-1)return key===1?9:-3
+   const a=slope(j-1),b=slope(j)
+   return a*b<=0?0:2*a*b/(a+b)
+  }
+  const dt=track[i+1][0]-track[i][0],u=sat((age-track[i][0])/dt)
+  return mix(track[i][key],track[i+1][key],ease(u))+dt*u*(1-u)*((1-u)*tangent(i)-u*tangent(i+1))
+ }
  const stepTime=.235, steps=7, runTime=steps*stepTime
  function duck(t,index){
   const dir=second?1:-1
@@ -227,30 +257,45 @@ function passagePainter(T,number){
   const a=(t-land)*.77,b=t-rise
   const approach=max(0,-a),run=min(runTime,max(0,b)),flight=max(0,b-runTime)
   const s=(index?.94:1.085)*(second?.97:1)
-  const glide=49*min(0,a)+41*(1-Math.exp(-max(0,a)*1.18))
-  const wait=sat((t-land)/(rise-land))
-  const phase=PI*2*(second?1:2)*wait
-  const turn=phase+(index?.62:-.32)*sin(phase)
-  const swim=(second?48:72)*wait+(second?20:39)*sin(turn)
-  const curve=(index?-1:1)*(second?5:7)*(1-cos(turn))
+  const {path:track,turns,actions}=swims[index]
+  const wait=sat((t-land)/(rise-land)),span=track.at(-1)[0]
+  const phase=cycle*2.399+index*2.1+number
+  const envelope=sin(PI*wait)**2
+  const age=span*wait+envelope*(second?.36:1.6)*sin(phase+wait*4)
+  const swim=drift(track,age,1)+49*min(0,a)
+  const curve=drift(track,age,2)+envelope*2.7*cos(phase+age*.38)
+  let facing=1,dip=0,look=0
+  for(const [out,back] of turns){
+   facing-=2*(ease((age-out+.85)/1.7)-ease((age-back+.76)/1.52))
+  }
+  // Positive accents are short feeding bouts. Negative ones are alert
+  // glances, with quiet stretches between them and no metronomic nod.
+  for(const [at,duration,height] of actions){
+   const shift=sin(phase+at*3)
+   if(!second&&height>0&&shift<-.8&&cycle>0)continue
+   const u=(age-at-.24*shift)/(duration*(1+.16*cos(phase+at)))
+   if(u<=0||u>=1)continue
+   const amount=ease(u/.32)*ease((1-u)/.46)
+   if(height>0)dip=height*amount
+   else look=-height*amount
+  }
+  const ripple=.32*sin(1.27*t+phase)+.19*sin(2.28*t+index*3)
   const kick=run/stepTime
   const chase=9*run+18*run*run+(9+36*runTime)*flight+14*flight*flight
-  const x=(second?238:604)+dir*(glide+swim-index*51-approach**2*57+chase)
-  const y=(second?557:589)-index*21+curve+2.5*sin(.58*a+index)+.4*sin(.8*t)-3*run
+  const x=(second?238:604)+dir*(swim-index*51-approach**2*57+chase)
+  const y=(second?557:589)-index*21+curve+ripple*envelope-3*run
   const alt=approach*25+approach**2*24+run*2.6+1.65*sin(PI*kick)**2+flight*17+flight**2*11
-  const facing=1-2*ease((.03-cos(turn))/.68)
-  const dip=ease((a-1)/2)*ease(-b/2)*max(0,sin(1.16*t+index*2))**10
   const reach=1-ease((a+.12)/.56)+ease((b+.29)/.45)
   const beat=(t+index*.23)*PI*2*3.55
-  return {x,y,alt,s,dir,beat,reach,a,b,index,facing,dip,kick}
+  return {x,y,alt,s,dir,beat,reach,a,b,index,facing,dip,look,kick}
  }
  function mallard(d,mirror){
-  const {x,y,alt,s,dir,beat,reach,a,b,index,facing,dip,kick}=d
+  const {x,y,alt,s,dir,beat,reach,a,b,index,facing,dip,look,kick}=d
   if(x< -60||x>940)return
   ctx.save()
   ctx.translate(x,y);ctx.scale(s*dir,s*(mirror?-1:1))
   ctx.translate(0,-alt-2.8-1.5*reach*sin(beat+.6))
-  ctx.rotate(.05*sin(.99*a)-.22*max(ease((b+.28)/.46),1-ease(abs(a)/.6)))
+  ctx.rotate(.09*dip-.04*look-.22*max(ease((b+.28)/.46),1-ease(abs(a)/.6)))
   const hen=index===1
   const ink='#342d27',breast=hen?'#95633b':'#723c27',feather=hen?'#795333':'#777364'
   function wing(side){
@@ -276,7 +321,7 @@ function passagePainter(T,number){
   oval(hen?'#ac7845':'#c4b8a0',[-3*facing,.2],7+3*abs(facing),4.4)
   oval(feather,[-4*facing,-2.6],6+3.3*abs(facing),3.5,.04)
   path(hen?'#583925':'#494941',[[-12*facing,-3],[-6*facing,-1]],2.7)
-  const hx=(9+reach*4+3*dip)*facing,hy=-8+7*dip+reach*2.2+.7*sin(a*2.3)-1.2*ease((b+.95)/.6)
+  const hx=(9+reach*4+3*dip-2*look)*facing,hy=-8+7*dip+reach*2.2-2.7*look-1.2*ease((b+.95)/.6)
   path(breast,[[7*facing,0],[hx,hy]],7)
   oval(hen?'#805434':'#233f34',[hx,hy],4.9,4.5)
   oval(hen?'#bb8e50':'#506856',[hx-1,hy-2],3.1,1.7,-.15)
@@ -327,18 +372,19 @@ function passagePainter(T,number){
   }
   // A pair of ripples shed at the flanks, opening behind the swimming bird.
   for(const side of [-1,1]){
-   let prev
+   let prev,prior
    for(let j=0;j<=16;j++){
     const age=j*.13,at=t-age
     if(at<land||at>rise+runTime)continue
     const v=duck(at,index)
     const xy=[v.x-dir*v.facing*(4+age*6)*s,v.y+side*(2+age*4.3)*s+.55*sin(j+t*4)]
     if(prev){
-     ctx.globalAlpha=.68*(1-age/2.2)*(.4+.6*abs(v.facing))
+     const motion=sat(Math.hypot(v.x-prior.x,v.y-prior.y)/1.85)
+     ctx.globalAlpha=.68*(1-age/2.2)*(.4+.6*abs(v.facing))*motion
      path('#554532',[prev,xy],2.8*s)
      path('#efe3bd',[[prev[0],prev[1]-1],[xy[0],xy[1]-1]],1.8*s)
     }
-    prev=xy
+    prev=xy;prior=v
    }
   }
   ctx.globalAlpha=1
@@ -427,6 +473,7 @@ function passagePainter(T,number){
  texture.userData={anchors,impacts}
  let active=false
  function update(time){
+  cycle=Math.floor(time/period)
   const t=time%period
   const live=t>.4&&t<finish+3.35
   if(!live&&!active)return
