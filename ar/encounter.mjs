@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {flightClock} from './flight-clock.mjs'
+import {flightClock} from './flight-clock.mjs?v=auto1'
 import {flight,entry,leadIn,duration} from './flight.mjs?v=budget1'
 import {flightSounds,soundEnd} from './flight-sounds.mjs?v=budget1'
 import {closeRobin} from './robin.mjs'
@@ -34,10 +34,6 @@ export function encounter(ar,parallax){
  function resume(){
   clock.resume()
   if(audio)audio.resume().catch(()=>{})
- }
- function trigger(){
-  unlock()
-  clock.trigger()
  }
  function sound(visit){
   if(audio?.state!=='running')return
@@ -83,5 +79,5 @@ export function encounter(ar,parallax){
    }
   }finally{renderer.autoClear=clear}
  }
- return {trigger,draw,resume,pause,dispose(){pause();audio?.close().catch(()=>{})}}
+ return {draw,resume,pause,dispose(){pause();audio?.close().catch(()=>{})}}
 }

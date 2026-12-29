@@ -1,6 +1,6 @@
-import {breachTime} from './taps.mjs?v=fleet1'
+import {breachTime} from './timing.mjs'
 import {whaleFrames} from './whale-frames.mjs'
-import {fleetClock} from './fleet-clock.mjs'
+import {fleetClock} from './fleet-clock.mjs?v=auto1'
 import * as T from 'three'
 import {eyeFromPose,vertex,riverDepth,seaDepth,reference,birchDepth,bankMargin} from './relief.mjs?v=banks1'
 
@@ -33,10 +33,6 @@ void main(){
 const frag=`
 uniform sampler2D image,plate,stays,banks,landscape;
 uniform float fade,seconds;
-#ifdef OCEAN
-uniform sampler2D prior;
-uniform float blend;
-#endif
 varying vec2 paintUV;
 varying vec3 opening;
 #if defined(RIVER) && !defined(TREES)
@@ -74,9 +70,6 @@ void main(){
  st.x+=.017*(1.-smoothstep(0.,.14,st.x))-.017*smoothstep(.86,1.,st.x);
  #endif
  vec4 color=texture2D(image,st);
- #ifdef OCEAN
- if(blend<1.)color=mix(texture2D(prior,st),color,blend);
- #endif
  #ifdef WHALE
  vec2 flow=vec2(st.x,st.y+.15*seconds);
  float foam=sin(flow.y*153.+5.*cos(flow.x*167.));
@@ -255,23 +248,8 @@ function hullResponse(t,x,y,period,lift,tilt){
 
 function fleet(root,uniforms,[ships,second,stays]){
  const film=uniforms.image.value.image
- const canvas=document.createElement('canvas')
- const prior=new T.CanvasTexture(canvas)
- prior.colorSpace=uniforms.image.value.colorSpace
- prior.generateMipmaps=false
- prior.minFilter=T.LinearFilter
- const blend={value:1}
  const clock=fleetClock()
- function beforeSeek(){
-  // Bridge the cut in the distant shipping and sky under the moving hulls.
-  canvas.width=film.videoWidth
-  canvas.height=film.videoHeight
-  canvas.getContext('2d').drawImage(film,0,0)
-  prior.needsUpdate=true
-  blend.value=0
-  clock.seek()
- }
- mesh(root,'Open water and horizon',[0,0,1,1],90,100,(u,v)=>rim(u,v,.17)*seaDepth(1500*u,1000*v),{...uniforms,prior:{value:prior},blend},{OCEAN:1})
+ mesh(root,'Open water and horizon',[0,0,1,1],90,100,(u,v)=>rim(u,v,.17)*seaDepth(1500*u,1000*v),uniforms,{OCEAN:1})
  const motions=[]
  function boat(name,box,cx,cy,period,lift,tilt,flags){
   const d=seaDepth(cx,cy),factor=1+d/reference
@@ -299,14 +277,13 @@ function fleet(root,uniforms,[ships,second,stays]){
  function update(time){
   const t=clock.advance(time,film.seeking)
   uniforms.seconds.value=t
-  blend.value=clock.blend()
   const u=clamp((t-4.5)/4.5,0,1),release=u*u*(3-2*u)
   const follow=-15*s(.19*t)-9*s(.087*t)
   lead(time,follow,2.5*s(1.51*t)+.82*s(2.32*t),.008*s(1.51*t+.8)+.003*s(2.32*t),release)
   rear(time,follow-16+15*s(.235*t)-6*s(.081*t),2.2*s(1.57*t+1.1)+.9*s(2.41*t),.007*s(1.57*t+1.9)+.002*s(2.42*t),release)
   tender(time,follow-24*s(.204*t),3.2*s(1.83*t+2)+1.15*s(2.79*t),.016*s(1.83*t+.32)+.006*s(2.79*t),release)
  }
- return {update,beforeSeek}
+ return update
 }
 
 // Resolve the curved body and its self-occlusion from the tracked eye
@@ -355,9 +332,8 @@ export async function makeRelief(evening,texture){
   const t=texture.image.currentTime
   uniforms.seconds.value=t
   uniforms.fade.value=opacity
-  if(evening)animate.update(t)
-  else if(animate)animate(t)
+  animate?.(t)
   whale?.(t,now)
  }
- return {group,update,beforeSeek:animate?.beforeSeek}
+ return {group,update}
 }

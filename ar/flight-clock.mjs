@@ -1,4 +1,4 @@
-import {triggerTime} from './taps.mjs?v=cycle1'
+import {triggerTime} from './timing.mjs'
 
 // Count only time with the painting in sight. The river film loops
 // every minute, independently of both the flypast and the robin.
@@ -11,12 +11,6 @@ export function flightClock({entry,leadIn,duration,soundEnd}){
   visits.push({start:at,age:entry-leadIn})
   due=at+120
  }
- function trigger(){
-  // A new engine may approach during the robin's final seconds.
-  if(paused||visits.some(v=>v.age<duration))return
-  launch(elapsed)
-  last=null
- }
  function advance(now){
   if(paused)return null
   const dt=last===null?0:Math.max(0,now-last)/1000
@@ -27,5 +21,5 @@ export function flightClock({entry,leadIn,duration,soundEnd}){
   while(visits.length&&visits[0].age>=soundEnd)visits.shift()
   return dt
  }
- return {pause,resume,trigger,advance,visits}
+ return {pause,resume,advance,visits}
 }

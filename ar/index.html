@@ -75,43 +75,10 @@ function fail(message){
   start.disabled=false
   start.onclick=()=>location.reload()
 }
-// Original uses one video decoder. Only on a manual cue, dissolve the
-// last tracked frame over the seek rather than snapping the masts across.
-function flatSea(T,paint,video){
- const group=new T.Mesh(new T.PlaneGeometry(1,1),paint)
- const canvas=document.createElement('canvas')
- const map=new T.CanvasTexture(canvas)
- map.colorSpace=paint.map.colorSpace
- map.generateMipmaps=false
- map.minFilter=T.LinearFilter
- const cover=new T.Mesh(group.geometry,new T.MeshBasicMaterial({
-  map,transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide
- }))
- cover.visible=cover.frustumCulled=false
- cover.renderOrder=1
- group.add(cover)
- let start
- function beforeSeek(){
-  canvas.width=video.videoWidth
-  canvas.height=video.videoHeight
-  canvas.getContext('2d').drawImage(video,0,0)
-  map.needsUpdate=true
-  cover.visible=true
-  start=null
- }
- function update(plane,now,opacity){
-  if(!cover.visible)return
-  if(!video.seeking&&video.readyState>=2)start??=video.currentTime
-  const u=start===null?0:Math.min(1,Math.max(0,(video.currentTime-start)/.75))
-  cover.material.opacity=opacity*(1-u*u*(3-2*u))
-  if(u===1)cover.visible=false
- }
- return {group,beforeSeek,update}
-}
 try{
- const [{frameAssist},{tripleTap,whaleCue,breachTime},effect,T,{MindARThree}]=await Promise.all([
-  import('./corners.mjs?v=budget1'),import('./taps.mjs?v=fleet1'),
-  evening?import('./spill.mjs'):import('./encounter.mjs?v=budget1'),
+ const [{frameAssist},{breachTime},effect,T,{MindARThree}]=await Promise.all([
+  import('./corners.mjs?v=budget1'),import('./timing.mjs'),
+  evening?import('./spill.mjs'):import('./encounter.mjs?v=auto1'),
   import('three'),import('./mindar-image-three.prod.js')
  ])
  if(evening)spray=effect.arSpray()
@@ -133,19 +100,12 @@ try{
    const band=$('input[name="tracking"]:checked').value==='frame'
    const useDepth=depth.checked
    visit=evening?null:effect.encounter(ar,useDepth)
-   let relief
-   const cue=evening?whaleCue(film,()=>relief.beforeSeek()):null
-   const taps=tripleTap(()=>evening?cue.trigger():visit.trigger())
-   $('#view').addEventListener('click',e=>{
-    if(found&&!document.hidden)taps.click(e)
-   },true)
    function resumePainting(){
     if(!found||document.hidden)return
     visit?.resume()
     film.play().catch(e=>{if(found&&e.name!=='AbortError')fail('Tap Reload and allow audio playback.')})
    }
    document.addEventListener('visibilitychange',()=>{
-    taps.reset()
     if(document.hidden){visit?.pause();spray?.clear();film.pause()}
     else resumePainting()
    })
@@ -173,7 +133,6 @@ try{
      plane.visible=found=false
      paint.opacity=0
      hint.hidden=false
-     taps.reset()
      spray?.clear()
      visit?.pause()
      film.pause()
@@ -181,14 +140,12 @@ try{
    })
    // Unlock playback during the Start tap, before async camera permission.
    film.play().then(()=>{if(!found)film.pause()}).catch(()=>{})
-   relief=useDepth?await (await import('./parallax.mjs?v=budget1')).makeRelief(evening,texture):
-    evening?flatSea(T,paint,film):null
+   const relief=useDepth?await (await import('./parallax.mjs?v=auto1')).makeRelief(evening,texture):null
    const assist=frameAssist(T,ar,paint,band,evening,relief)
    await ar.start()
    $('main').hidden=true
    hint.hidden=found
    ar.renderer.setAnimationLoop(()=>{
-    if(found&&!document.hidden)cue?.update()
     if(found && film.readyState>=2) paint.opacity=Math.min(1,paint.opacity+.05)
     const now=performance.now()
     const overlay=assist(active,now)
