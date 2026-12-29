@@ -34,6 +34,8 @@ function status(message){
 }
 function pause(scene){
  scene.playing=false
+ scene.request=null
+ clearInterval(scene.monitor)
  scene.film.pause()
  scene.visit?.pause()
  scene.spray?.clear()
@@ -41,6 +43,7 @@ function pause(scene){
 function release(){
  if(!active)return
  const {scene}=active
+ clearTimeout(active.loss)
  active=null
  ar.container.classList.remove('show-art')
  scene.track?.(null)
@@ -67,14 +70,41 @@ function fail(message){
 function resume(scene){
  if(active?.scene!==scene||!scene.track||document.hidden||closed)return
  const {film,visit}=scene
+ const request=scene.request={}
  scene.playing=true
- visit?.resume()
+ if(visit){
+  // play() can remain pending with a decoded still and no pause event
+  // after a target handoff. Watch actual media progress, even while buffering.
+  clearInterval(scene.monitor)
+  let last=film.currentTime,changed=performance.now()
+  scene.monitor=setInterval(()=>{
+   if(scene.request!==request||closed||document.hidden)return
+   if(film.currentTime!==last&&!film.seeking){
+    last=film.currentTime
+    changed=performance.now()
+    scene.retries=0
+    return
+   }
+   if(performance.now()-changed<(scene.retries?4500:2000))return
+   if(film.readyState<1&&!scene.started)return
+   pause(scene)
+   if(scene.retries>=2)return fail('The painting stopped playing. Please try again.')
+   scene.retries=(scene.retries||0)+1
+   if(scene.retries===2){
+    film.load()
+    film.currentTime=last
+   }else if(film.readyState>=1)film.currentTime=last
+   resume(scene)
+  },400)
+  visit.resume()
+ }
  film.play().then(()=>{
-  if(active?.scene!==scene||!scene.playing)return
+  if(scene.request!==request)return
+  scene.started=true
   scene.needsSound=film.muted||visit?.soundBlocked()
   status(scene.needsSound?'Tap anywhere for sound':null)
  }).catch(e=>{
-  if(active?.scene!==scene||e.name==='AbortError')return
+  if(scene.request!==request||e.name==='AbortError')return
   if(e.name!=='NotAllowedError'||film.muted)return fail('Unable to play the animation. Please try again.')
   film.muted=true
   resume(scene)
@@ -121,7 +151,7 @@ try{
   film.addEventListener('playing',()=>{scene.retrying=false})
   scenes.set(evening,scene)
   scene.ready=Promise.all([makeRelief(evening,texture),
-   evening?import('./spill.mjs'):import('./encounter.mjs?v=rail6')
+   evening?import('./spill.mjs'):import('./encounter.mjs?v=sync7')
   ]).then(([relief,effect])=>{
    if(closed)return
    if(evening)scene.spray=effect.arSpray()
@@ -141,7 +171,7 @@ try{
   anchor.onTargetFound=()=>{
    if(closed)return
    const scene=sceneFor(evening)
-   if(active?.scene===scene){active.plane=plane;return}
+   if(active?.scene===scene){clearTimeout(active.loss);active.plane=plane;return}
    release()
    active={scene,plane}
    status(evening?'Opening Evening Passage…':'Opening Autumn Water…')
@@ -151,7 +181,15 @@ try{
     resume(scene)
    }).catch(()=>{if(active?.scene===scene)fail('Unable to load the painting. Check your connection and try again.')})
   }
-  anchor.onTargetLost=()=>{if(active?.plane===plane)release()}
+  anchor.onTargetLost=()=>{
+   if(active?.plane!==plane)return
+   if(evening)return release()
+   // MindAR can switch between a detail and the full canvas. Hide the
+   // overlay immediately, but avoid restarting the decoder on short gaps.
+   active.plane=null
+   ar.container.classList.remove('show-art')
+   active.loss=setTimeout(release,350)
+  }
  })
  await ar.start()
  if(closed)stop()
@@ -160,7 +198,7 @@ try{
   const scene=active?.scene
   // Leave the live camera unobstructed while scanning. A cleared
   // full-screen WebGL surface can composite as black on mobile.
-  if(!scene?.track||document.hidden||scene.film.readyState<2){
+  if(!active?.plane||!scene.track||document.hidden||scene.film.readyState<2){
    ar.container.classList.toggle('show-art',false)
    return
   }
@@ -172,7 +210,7 @@ try{
   if(frame!==scene.frame){scene.frame=frame;texture.needsUpdate=true}
   const now=performance.now()
   const overlay=scene.track(active.plane,now,scene.opacity)
-  if(visit)visit.draw(now,overlay)
+  if(visit)visit.draw(overlay)
   else ar.renderer.render(ar.scene,ar.camera)
   ar.container.classList.toggle('show-art',!!overlay?.visible)
   if(spray)spray.update(breachAge(film.currentTime),overlay?.visible&&((u,v)=>{

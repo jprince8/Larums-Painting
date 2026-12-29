@@ -11,9 +11,11 @@ export function flightClock({entry,leadIn,duration,soundEnd}){
   visits.push({start:at,age:entry-leadIn})
   due=at+repeatInterval
  }
- function advance(now){
+ function advance(now,loopMs=0){
   if(paused)return null
-  const dt=last===null?0:Math.max(0,now-last)/1000
+  // Unwrap the minute-long film. A repeated frame contributes no time.
+  const delta=last===null?0:now-last
+  const dt=Math.max(0,delta+(delta < -loopMs/2 ? loopMs : 0))/1000
   last=now
   elapsed+=dt
   if(elapsed>=due)launch(due+repeatInterval*Math.floor((elapsed-due)/repeatInterval))

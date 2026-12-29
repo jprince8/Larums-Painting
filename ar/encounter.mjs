@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {flightClock} from './flight-clock.mjs?v=two120'
+import {flightClock} from './flight-clock.mjs?v=sync7'
 import {flight,entry,leadIn,duration} from './flight.mjs?v=branch1'
 import {flightSounds,soundEnd} from './flight-sounds.mjs?v=branch1'
 import {closeRobin} from './robin.mjs?v=rail6'
@@ -68,11 +68,12 @@ export function encounter(ar,eye,film){
    visit.next+=buffer.duration
   }
  }
- function draw(now,overlay){
+ function draw(overlay){
   const {camera,scene}=ar
-  if(!overlay||clock.advance(now)===null){renderer.render(scene,camera);return}
+  const dt=overlay ? clock.advance(film.currentTime*1000,60000) : null
+  if(dt===null){renderer.render(scene,camera);return}
   const visit=visits[0]
-  if(visit)sound(visit)
+  if(visit&&dt>0)sound(visit)
   const age=visit?.age
   const flying=age>=entry&&age<33
   const u=age-touchdown
