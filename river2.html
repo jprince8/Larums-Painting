@@ -86,9 +86,10 @@ function passagePainter(T,number){
   }
   return sampleRoute(6+step*(lo+sat((t-travel[lo])/(travel[hi]-travel[lo]))))
  }
- // The first pair lands after the opening. Later pairs return while the
- // same skiff is still receding, and wait through the boat clock wrap.
- const landing=i=>(second&&cycle>0?28-period:5.25)+.95*i
+ // Allow the stern to clear each landing area. On River 1 the
+ // westbound approach clears the hull earlier than the eastbound one.
+ const returnAt=visit=>second?28:visit%2?57.7:53.8
+ const landing=i=>(cycle?returnAt(cycle)-period:5.25)+.95*i
  const takeoff=i=>when(second?13.05+.42*i:17.72-.57*i)-1.35-(!second&&cycle%2?2.3:0)
  function view(t){
   const [x,y,s]=station(t),a=station(t-.06),b=station(t+.06)
@@ -175,6 +176,29 @@ function passagePainter(T,number){
     const wet=[blade[0],blade[1],0]
     dab('#635744',wet,7,2)
     dab('#eddbad',wet,5,1.15)
+    // The pressure lip rises in front of the blade during the pull.
+    const strength=ease((1-blade[2])/3)*(.52+.48*abs(cos(stroke)))
+    ctx.globalAlpha=strength
+    const [cx,cy]=P(wet)
+    for(let k=0;k<8;k++){
+     const a=k*PI/7
+     const fx=cx-9*along*sin(a)-10*deep*cos(a)
+     const fy=cy+.31*(10*along*cos(a)-9*deep*sin(a))
+     oval('#584e3b',[fx,fy+1],3.1,1.65)
+     oval(k%3?'#fff3d1':'#cbd2b8',[fx,fy-.9+sin(7*t+k)*.65],3,1.24,.18*cos(a))
+    }
+    ctx.globalAlpha=1
+   }
+   if(!reflection){
+    const since=(stroke+Math.acos(.25))%(2*PI)/cadence
+    for(let k=0;k<7;k++){
+     const age=since-.052*k
+     if(age<0||age>.36)continue
+     const [u,w,h]=paddle(t-age,side)
+     const z=h+2+12*age-129*age*age
+     if(z<=0)continue
+     dab(k%3?'#fff4d5':'#ced8c4',[u+2*sin(3*k),w+side*age*9,z],1.2,1.7)
+    }
    }
    return grip
   }
@@ -293,7 +317,7 @@ function passagePainter(T,number){
  function birdClock(time){
   // Change visits only while both pairs are outside the painting.
   const pass=Math.floor(time/period)
-  return pass+(second&&time-pass*period>=23.6?1:0)
+  return pass+(time-pass*period>=(second?23.6:49.65)?1:0)
  }
  // Shape-preserving Hermite tangents ease to a stop at changes of direction.
  function drift(track,age,key){
@@ -450,16 +474,18 @@ function passagePainter(T,number){
   // A pair of ripples shed at the flanks, opening behind the swimming bird.
   for(const side of [-1,1]){
    let prev,prior
-   for(let j=0;j<=16;j++){
+   for(let j=0;j<=23;j++){
     const age=j*.13,at=t-age
     if(at<land||at>rise+runTime)continue
     const v=duck(at,index)
-    const xy=[v.x-dir*v.facing*(4+age*6)*s,v.y+side*(2+age*4.3)*s+.55*sin(j+t*4)]
+    const xy=[v.x-dir*v.facing*(3+age*8)*s,v.y+side*(2+age*5)*s+.55*sin(.8*j+t*3)]
     if(prev){
-     const motion=sat(Math.hypot(v.x-prior.x,v.y-prior.y)/1.85)
-     ctx.globalAlpha=.68*(1-age/2.2)*(.4+.6*abs(v.facing))*motion
-     path('#554532',[prev,xy],2.8*s)
-     path('#efe3bd',[[prev[0],prev[1]-1],[xy[0],xy[1]-1]],1.8*s)
+     const motion=sat(Math.hypot(v.x-prior.x,(v.y-prior.y)*2)/.94)
+     ctx.globalAlpha=(1-age/3.06)**1.18*(.5+.5*abs(v.facing))*sqrt(motion)
+     path('#483e33',[prev,xy],3.6*s)
+     path('#fff1c9',[[prev[0],prev[1]-1.35],[xy[0],xy[1]-1.35]],2.15*s)
+     const glint=sin(11*age-3*t+side)
+     if(glint>.12)oval('#f8edd2',[xy[0],xy[1]+side*3.4],(1.6+glint)*s,.8*s)
     }
     prev=xy;prior=v
    }
@@ -487,26 +513,60 @@ function passagePainter(T,number){
   }
   ctx.globalAlpha=1
  }
+ // Each submerged blade leaves a curved seam of disturbed water.
+ // Reproject past blade positions so each eddy stays in the river.
+ function bladeWash(t,side){
+  let prev
+  for(let j=0;j<=30;j++){
+   const age=j*.055,at=t-age
+   if(at<start)break
+   const [u,w,h]=paddle(at,side)
+   if(h>0){prev=null;continue}
+   const v=view(at),s=v.s
+   const [x,y]=surface(v,u,w)
+   const power=ease(-h/2.2),fade=(1-age/1.7)**1.3
+   const curl=side*(age*6+sin(6*age+at*2)*age*3)*s
+   const pt=[x+curl,y+side*age*2*s]
+   ctx.globalAlpha=fade*(.42+.58*power)
+   if(prev){
+    path('#454237',[prev,pt],6*s)
+    path('#f7e4ae',[[prev[0],prev[1]-1.6*s],[pt[0],pt[1]-1.6*s]],2.7*s)
+   }
+   const angle=side*(age*5+at*.9)
+   oval(j%3?'#fff2cd':'#938b71',[pt[0]+cos(angle)*6*s,pt[1]+sin(angle)*3*s],3*s,1.25*s,.18*sin(angle))
+   if(j===0){
+    for(let k=0;k<7;k++){
+     const u=(t*3+k*.37)%1
+     ctx.globalAlpha=power*(1-u)
+     oval('#fff2d2',[x+s*(k-3)*(1+u*2),y-s*(2+3*sin(k*3)+19*u*(1-u))],2.1*s,1.2*s)
+    }
+   }
+   prev=pt
+  }
+  ctx.globalAlpha=1
+ }
  function rowing(t){
   const v=view(t)
   if(t<start||t>=finish||v.y>740||(!second&&v.x>788)||(second&&v.x<118))return
   for(const side of [-1,1]){
+   if(second||side===-1)bladeWash(t,side)
    // Entry, mid-pull and extraction use the same blade path as the rower.
    if(second||side===-1)for(const phase of [Math.acos(.25),PI,2*PI-Math.acos(.25)]){
     const hit=(phase+2*PI*Math.floor((cadence*t-phase)/(2*PI)))/cadence
     if(hit<start||t-hit>=2.8)continue
     const pose=view(hit),[u,w]=paddle(hit,side)
-    impact(surface(pose,u,w),t-hit,pose.s*(phase===PI?.68:1),side,phase===PI?.32:.93)
+    impact(surface(pose,u,w),t-hit,pose.s*(phase===PI?.92:1.14),side,phase===PI?.7:1.26)
    }
    // Curl around the bow and spread down both sides of the hull.
    let prev
    for(let i=0;i<=24;i++){
     const f=i/24
-    const p=surface(v,(second?79:98)-f*133,side*((second?1:10)+sqrt(f)*41+2*sin(17*f-3*t)))
+    const p=surface(v,(second?79:98)-f*(second?143:175),side*((second?1:10)+sqrt(f)*49+2*sin(17*f-3*t)))
     if(prev){
-     ctx.globalAlpha=(1-f)*(.64+.32*sin(f*23-4*t))
-     path('#584b39',[prev,p],4*v.s)
-     path('#f5dfae',[[prev[0],prev[1]-v.s],[p[0],p[1]-v.s]],2.6*v.s)
+     ctx.globalAlpha=(1-f)**.72*(.82+.18*sin(f*23-4*t))
+     path('#413928',[prev,p],5.7*v.s)
+     path('#ffedbe',[[prev[0],prev[1]-1.7*v.s],[p[0],p[1]-1.7*v.s]],3.4*v.s)
+     if(sin(f*43-t*5+side)>.1)oval('#ffefca',[p[0],p[1]-v.s*3.5],3.8*v.s,1.15*v.s)
     }
     prev=p
    }
@@ -514,10 +574,10 @@ function passagePainter(T,number){
   }
  }
  function trail(t){
-  if(t<start||t>finish+3.3||(!second&&view(t).x>788))return
+  if(t<start||t>finish+4.8||(!second&&view(t).x>788))return
   const histories=[]
-  for(let j=0;j<=60;j++){
-   const age=j*.054,now=t-age
+  for(let j=0;j<=80;j++){
+   const age=j*.06,now=t-age
    if(now<start||now>=finish)continue
    histories.push({age,...view(now)})
   }
@@ -525,16 +585,21 @@ function passagePainter(T,number){
    let prev
    for(const v of histories){
     const age=v.age
-    const w=side*(15+age*25+sin(8*age+2*t)*1.5)*v.s
+    const w=side*(15+age*26+sin(7*age+2*t+side)*2.2+age*1.35*sin(3*age-t+side))*v.s
     const end=(second?56:77)*v.s
     const xy=[v.x-end*v.along-w*v.deep,v.y+.31*(w*v.along-end*v.deep)]
     if(prev){
      const light=.5+.3*sin(9*age-2.3*t+side)+.2*sin(23*age+3*t)
-     ctx.globalAlpha=(1-age/3.3)**1.4
-     path('#513b2e75',[[prev[0],prev[1]+1.6],[xy[0],xy[1]+1.6]],2.3*v.s)
-     ctx.globalAlpha*=.32+.66*light
-     path(wake,[prev,xy],(1.1+1.9*light)*v.s)
-     if(light>.68)oval(cream,xy,2.8*v.s,.8*v.s)
+     const fade=(1-age/4.86)**1.24*(.45+.55*ease(light*1.7))
+     ctx.globalAlpha=fade
+     path('#514431',[[prev[0],prev[1]+1.5*v.s],[xy[0],xy[1]+1.5*v.s]],4.2*v.s)
+     ctx.globalAlpha*=.56+.44*light
+     path('#f7e5b9',[prev,xy],(1.7+2.4*light)*v.s)
+     // Smaller crests within the V catch broken reflections.
+     const inner=surface(v,-(second?56:77),.67*w/v.s)
+     ctx.globalAlpha=fade*(.3+.67*light)
+     oval('#d8d4b1',inner,(2+5*light)*v.s,1.45*v.s,.16*sin(age*4))
+     if(light>.64)oval('#fff1d1',xy,4*v.s,1.45*v.s)
     }
     prev=xy
    }
@@ -553,7 +618,7 @@ function passagePainter(T,number){
   const pass=Math.floor(time/period),t=time%period
   cycle=birdClock(time)
   const birdTime=time-cycle*period
-  const live=(second&&cycle>0)||(t>.4&&t<finish+3.35)
+  const live=(cycle>0)||(t>.4&&t<finish+3.35)
   if(!live&&!active)return
   impacts.fill(0);count=0
   active=live

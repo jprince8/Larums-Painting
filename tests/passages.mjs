@@ -6,7 +6,7 @@ for(const number of [1,2]){
  const ctx=new Proxy({},{get:(obj,key)=>obj[key]??(()=>{})})
  const sandbox={Path2D:class{},document:{createElement:()=>({getContext:()=>ctx})},T:{CanvasTexture:class{}},number}
  const {view,duck,landing,takeoff,when,start,finish,period,update,impacts,cadence,paddle,surface,feedingTime,anchors}=vm.runInNewContext(src.replace('return {texture,update}','return {view,duck,landing,takeoff,when,start,finish,period,update,impacts,cadence,paddle,surface,feedingTime,anchors}')+';passagePainter(T,number)',sandbox)
- assert(finish+3.35<period)
+ assert(finish+4.8<period)
  // Test the actual packed GPU uniforms. A wave centre must stay put
  // after the moving object leaves the contact point.
  function hasWave(t,x,y,age){
@@ -20,7 +20,13 @@ for(const number of [1,2]){
   assert(Math.abs(blade[2])<1e-9)
   const xy=surface(view(catchAt),...blade)
   for(const age of [.04,.65,1.4])hasWave(catchAt+age,...xy,age)
+  const mid=catchAt+(Math.PI-Math.acos(.25))/cadence
+  for(const t of [mid,2*mid-catchAt]){
+   const hit=surface(view(t),...paddle(t,side))
+   hasWave(t+.2,...hit,.2)
+  }
  }
+ update(0)
  for(const i of [0,1]){
   for(const at of [landing(i)]){
    const d=duck(at,i)
@@ -98,7 +104,7 @@ for(const number of [1,2]){
    const land=landing(i),rise=takeoff(i)
    const at=duck(land,i)
    if(prev[i])assert.equal(at.dir,-prev[i].dir)
-   if(number===2&&v)assert(Math.abs(land+period-28-.95*i)<1e-6)
+   if(v)assert(Math.abs(land+period-(number===2?28:v%2?57.7:53.8)-.95*i)<1e-6)
    prev[i]=duck(rise,i)
    let clearance=Infinity,near
    for(let t=land-4.2;t<rise+7;t+=.025){
@@ -120,7 +126,7 @@ for(const number of [1,2]){
   }
  }
  update(9)
- if(number===2){
+ {
   for(const boundary of [period,2*period]){
    update(boundary-.001)
    const before=anchors.slice(3)
@@ -128,7 +134,8 @@ for(const number of [1,2]){
    assert(before.every((x,i)=>Math.abs(x-anchors[3+i])<.1))
    assert(anchors[4]>500&&anchors[7]>500)
   }
-  for(const time of [23.599,23.601,period+23.599,period+23.601]){
+  const handoff=number===2?23.6:49.65
+  for(const time of [handoff-.001,handoff+.001,period+handoff-.001,period+handoff+.001]){
    update(time)
    for(const j of [3,6])assert(anchors[j]<-30||anchors[j]>910)
   }
