@@ -31,10 +31,21 @@ export function roadside(T,sheet){
   g.scale(.74,.74);g.translate(-270,-960)
   piece([[0,0],[815,0],[815,291],[678,358],[669,999],[0,999]])
  }
+ function smooth(x){
+  x=Math.min(1,Math.max(0,x))
+  return x*x*(3-2*x)
+ }
+ function gesture(t,start,up,hold,down){
+  return smooth((t-start)/up)*(1-smooth((t-start-up-hold)/down))
+ }
  function walker(t,look){
   // A shallow three-quarter view down the road. The near shoulder
   // and heel project left as the eye moves towards the horse's nose.
   const turn=1+.58*look
+  // Look back first. Keep the legs on their original track throughout.
+  const glance=gesture(t,4.47,.65,1.42,.82)
+  const shoulders=gesture(t,4.67,.71,1.04,.86)
+  const liftHand=gesture(t,5.00,.56,.43,.71)
   const cycle=t/1.28,phase=tau*cycle,scale=.312
   const hip=740+5*Math.cos(2*phase-.8),s=Math.cos(phase-.27)
   g.scale(scale,scale);g.translate(-890,-959)
@@ -73,12 +84,12 @@ export function roadside(T,sheet){
   }
   leg(false);leg(true)
   g.translate(0,hip-734)
-  pivot(915,712,.018*s,()=>{
+  pivot(915,712,.018*s-.044*shoulders,()=>{
    // The dark coat continues behind the lifted sleeve.
    g.fillStyle='#161317';g.beginPath();g.ellipse(897,565,83,194,.13,0,tau);g.fill()
    const sleeve=[[845,371],[905,331],[961,354],[902,506],[950,672],[880,685],[833,599],[819,509]]
    g.save()
-   g.translate(903,0);g.scale(1+.105*turn,1);g.translate(-903,0)
+   g.translate(903,0);g.scale(1+.105*turn+.085*shoulders,1);g.translate(-903,0)
    clip([[675,305],[1065,302],[1015,486],[1066,677],[1010,679],[1026,776],[929,797],[871,754],[677,799]],()=>{
     g.save();g.beginPath();g.rect(0,0,1536,1024)
     for(const [x,y] of sleeve)g.lineTo(x,y)
@@ -87,48 +98,89 @@ export function roadside(T,sheet){
    g.restore()
    // Let the brim and collar turn above the shoulders.
    g.save()
-   g.translate(935-12*turn,330+4*turn)
-   g.rotate(.045*s-.088*turn);g.scale(1-.06*turn,1);g.translate(-935,-330)
+   g.translate(935-12*turn-47*glance,330+4*turn+7*glance)
+   g.rotate(.045*s-.088*turn-.135*glance);g.scale(1-.06*turn-.13*glance,1);g.translate(-935,-330)
    piece([[843,166],[1070,166],[1060,302],[1000,369],[871,310]])
    g.restore()
-   g.translate(-28*turn,3*turn)
-   pivot(917,370,(.31-.038*turn)*s,()=>piece(sleeve))
+   g.translate(-28*turn-24*shoulders,3*turn)
+   // Raise the forearm once, with a quiet shoulder and no wrist wave.
+   const swing=(.31-.038*turn)*s
+   pivot(917,370,swing*(1-liftHand)+.22*liftHand,()=>{
+    piece([[845,371],[905,331],[961,354],[902,510],[882,544],[848,547],[824,531],[819,509]])
+    pivot(862,515,2.55*liftHand,()=>piece([[820,494],[904,490],[902,506],[950,672],[880,685],[833,599],[819,509]]))
+   })
   })
  }
  function rook(age,i){
-  const t=age-2.78-.45*i,u=Math.max(t,0)
-  const beat=tau*(u*(2.7-.17*i)+.55*(1-Math.exp(-2*u)))
-  const rise=(429-57*i)*(1-Math.exp(-.7*u))
-  const x=(i-1)*140+105*(Math.max(0,age-3.23)-u)
-  const y=-36-rise+5*Math.sin(beat)
+  const t=age-[2.78,3.19,3.74][i],u=Math.max(0,t)
   const size=.405-.024*i
+  const crouch=gesture(t,-.31,.19,.025,.12)
+  const open=smooth((t+.095)/.21)
+  // Push off with the legs, accelerating into forward flight over
+  // the first two strokes. The canvas follows the centre of the flock.
+  const run=u-.32*(1-Math.exp(-u/.32))
+  const x=(i-1)*140+105*(Math.max(0,age-3.23)-run)
+  const rise=(429-57*i)*(1-Math.exp(-(.72+.055*i)*u))
+  const phase=tau*((2.68-.13*i)*u+.42*(1-Math.exp(-2.8*u))+.044*Math.sin(4*u+i)*open)
+  const glide=gesture(u,1.66+.29*i,.35,.36+.13*i,.36)+gesture(u,4.5-.32*i,.32,.42,.36)
+  const y=-90*size-rise+(1-glide)*open*4.3*Math.cos(phase-.35)
   g.save();g.translate(x,y);g.scale(size,size)
-  if(t<0){
-   g.translate(-1294,-210)
-   pivot(1290,264,-.25*Math.pow(Math.max(0,Math.sin(5*age+2*i)),4),()=>{
+  if(open<1){
+   g.save();g.globalAlpha=1-open
+   // Bend above the toes without shifting the point of contact.
+   g.translate(0,90);g.scale(1,1-.14*crouch);g.translate(-1294,-300)
+   const peck=gesture(t,-1.64+.15*i,.21,.09,.24)
+   pivot(1290,289,-.33*peck+.11*smooth((t+.68)/.26),()=>{
     g.drawImage(sheet,1130,62,380,251,1130,62,380,251)
    })
-  }else{
-   g.rotate(.34*Math.exp(-u*1.7)-.15)
-   // Project the two wings about the shoulder. Each half stroke exposes
-   // a different painted surface, with the outer primaries following late.
+   g.restore()
+  }
+  if(open>0){
+   g.globalAlpha=open
+   g.rotate(.29*Math.exp(-u*1.9)-.18+.035*Math.sin(phase)*(1-glide))
+   g.translate(-14,-20)
+   // Sweep the wings back and fold on the recovery. The far wing
+   // remains behind the head. The feather tips trail the shoulder.
    function wing(far){
-    const angle=.5*Math.PI*Math.sin(beat+.15+(far?.08:0))
-    const height=Math.sin(angle)
-    g.save();g.translate(-6,-25)
-    g.transform(far?-.52:.91,0,far?.3:-.13,Math.max(.055,Math.abs(height)),0,0)
-    if(far)g.globalAlpha=.88
-    if(height>0){
-     g.translate(-1271,-537)
-     piece([[1251,535],[1302,437],[1444,316],[1519,305],[1519,473],[1411,528],[1374,565],[1295,566]])
-    }else{
-     g.translate(-1277,-749)
-     piece([[1253,748],[1302,720],[1396,777],[1382,901],[1278,979],[1166,980],[1200,849]])
+    const a=phase+(far?.075:0)
+    const recovery=Math.max(0,-Math.sin(a))
+    const reach=1-.28*recovery*(1-glide)
+    const h=(1-glide)*Math.cos(a+.13*Math.sin(a))+.19*glide
+    const sweep=(1-glide)*Math.sin(a-.32)
+    g.save()
+    if(far){g.translate(-12,-6);g.globalAlpha*=.79}
+    const top=smooth((h+.19)/.38)
+    for(const up of [true,false]){
+     const alpha=up?top:1-top
+     if(alpha<=0)continue
+     g.save();g.globalAlpha*=alpha
+     const span=(.11+.89*Math.abs(h))*reach
+     // Both wings trail the shoulder in the direction of the tail.
+     // Use the separate upstroke and downstroke paintings at the turn.
+     const width=(far?.63:.92)*reach
+     const skew=far?.37:-.08
+     g.transform(width,.075*sweep,(up?skew:-skew)-.14*sweep,span*(far?.86:1),0,0)
+     if(up){
+      g.translate(-1271,-537)
+      piece([[1251,535],[1302,437],[1444,316],[1519,305],[1519,473],[1411,528],[1374,565],[1295,566]])
+     }else{
+      g.translate(-1277,-749)
+      piece([[1253,748],[1302,720],[1396,777],[1382,901],[1278,979],[1166,980],[1200,849]])
+     }
+     g.restore()
     }
     g.restore()
    }
    wing(true)
-   g.drawImage(sheet,1130,70,380,232,-164,-140,380,232)
+   // Use the long flying silhouette and draw the legs up beneath it.
+   const tuck=smooth(u/.29)
+   if(tuck<1){
+    g.save();g.translate(17,54);g.rotate(-1.24*tuck);g.scale(1,1-tuck)
+    g.drawImage(sheet,1220,253,100,54,-63,0,100,54);g.restore()
+   }
+   g.save();g.translate(-1271,-537)
+   piece([[1142,553],[1177,515],[1236,505],[1262,524],[1316,537],[1365,560],[1506,628],[1506,670],[1252,642],[1163,570]])
+   g.restore()
    wing(false)
   }
   g.restore()

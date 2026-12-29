@@ -1,8 +1,8 @@
-import {roadside,encounter} from './roadside.mjs?v=turn1'
+import {roadside,encounter} from './roadside.mjs?v=hello1'
 // All coordinates in the 1440 by 720 study, y down.
 const fragmentShader=`
 uniform sampler2D paint,sky,masks,atlas,passInk,verge;
-uniform float time,fade,answer;
+uniform float time,fade,answer,reply;
 uniform vec2 visit;
 uniform vec4 driver,ends,ropes[65];
 uniform vec3 eye;
@@ -185,7 +185,7 @@ vec3 carriage(vec2 v,float a,float t){
   // The far forearm rotates separately about the planted elbow.
   alpha*=1.-smoothstep(608.,617.,q.x)*smoothstep(208.,217.,q.y);
   col=mix(col,texture2D(paint,uv(q)).rgb,alpha);
-  vec2 arm=rot(v-vec2(610.,226.-5.*pull),.65*pull)+vec2(610.,226.);
+  vec2 arm=rot(v-vec2(610.,226.-5.*pull-8.*reply),.65*pull+1.02*reply)+vec2(610.,226.);
   float sleeve=1.-smoothstep(.75,1.08,length((arm-vec2(632.,224.))/vec2(25.,10.)));
   col=mix(col,texture2D(paint,uv(arm)).rgb,sleeve);
   v=panel;
@@ -560,7 +560,7 @@ export async function makeCaravan(T,sources){
  Object.assign(uniforms,{original:{value:original},opening:{value:enable?1:0},motion:{value:0},
   crop:{value:frame?new T.Vector4(200/2400,180/1360,2000/2400,1000/1360):new T.Vector4(0,0,1,1)}})
  const rig=makeReins()
- Object.assign(uniforms,{visit:{value:new T.Vector2()},answer:{value:0},ropes:{value:null},ends:{value:new T.Vector4()},driver:{value:new T.Vector4()}})
+ Object.assign(uniforms,{visit:{value:new T.Vector2()},answer:{value:0},reply:{value:0},ropes:{value:null},ends:{value:new T.Vector4()},driver:{value:new T.Vector4()}})
  const material=new T.ShaderMaterial({uniforms,defines:sources?{FRONTAL:1}:{},side:T.DoubleSide,forceSinglePass:true,depthTest:false,transparent:true,depthWrite:false,fragmentShader,
   vertexShader:`varying vec2 art;
   void main(){art=vec2(uv.x,1.-uv.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`})
@@ -572,7 +572,8 @@ export async function makeCaravan(T,sources){
   pass.update(kind,age,uniforms.look.value)
   uniforms.motion.value=journey(elapsed)
   uniforms.answer.value=response(elapsed)
-  const {data,ends,driver}=rig(elapsed)
+  const {data,ends,driver,reply}=rig(elapsed)
+  uniforms.reply.value=reply
   uniforms.ropes.value=data
   uniforms.ends.value.fromArray(ends)
   uniforms.driver.value.fromArray(driver)
@@ -627,23 +628,28 @@ function pose(seconds){
  const t=(journey(seconds)%24+24)%24,a=t*tau/24,w=16*a
  const bounce=2.6*sin(23*a)+1.3*sin(43*a+.6)+1.1*sin(14*a)
  const pitch=.008*sin(17*a)+.005*cos(31*a)
- const pull=tug(t)+cue(seconds)
- const lean=.044*sin(w-.88)+.023*sin(5*a)+.027*sin(23*a-1)-.063*tug(t+.08)-.105*cue(seconds+.08)+.055*response(seconds)
+ // Acknowledge the walker with the off hand. The other grip stays low.
+ const [kind,age]=encounter(seconds)
+ const reply=kind===1?pulse(age,5.96,.53,.32,.69):0
+ const quiet=kind===1?pulse(age,4.15,.5,3.03,.53):0
+ const pull=tug(t)*(1-quiet)+cue(seconds)
+ const lean=.044*sin(w-.88)+.023*sin(5*a)+.027*sin(23*a-1)-.063*(1-quiet)*tug(t+.08)-.105*cue(seconds+.08)+.055*response(seconds)
  const rise=-.7*bounce+1.7*sin(23*a-.91)+1.1*sin(w*2-.45)
- const nod=.055*sin(2*w-1.5)+.034*sin(3*a)+.07*tug(t-.18)+.105*cue(seconds-.13)
+ const nod=.055*sin(2*w-1.5)+.034*sin(3*a)+.07*(1-quiet)*tug(t-.18)+.105*cue(seconds-.13)+.078*reply
  function seat(x,y){
   return [375+1.8*sin(w-.4)+(x-375)*cos(pitch)-(y-451)*sin(pitch),
           451+bounce+(x-375)*sin(pitch)+(y-451)*cos(pitch)]
  }
  const hand=seat(584-9*pull,234-23*pull)
- const other=seat(610+37*cos(.65*pull)-2*sin(.65*pull),226-5*pull-37*sin(.65*pull)-2*cos(.65*pull))
+ const elbow=.65*pull+1.02*reply
+ const other=seat(610+37*cos(elbow)-2*sin(elbow),226-5*pull-8*reply-37*sin(elbow)-2*cos(elbow))
  const dip=pulse(t,1.5,1.1,.42,1.43)+.55*pulse(t,12.1,.77,.23,1.1)
     +.32*pulse(t,13.7,.47,.06,.72)-.32*pulse(t,18.8,.48,.45,1.27)
  const tilt=.55*dip+.31*sin(2*w-.2)-.18*tug(t-.25)-response(seconds)
  const air=sin(6*a+.33*sin(2*a)),angle=.119*tilt+.009*air
  const bit=[862+171*cos(angle)-(5+5*tilt+1.7*air)*sin(angle)+1.6*sin(w),
   320+171*sin(angle)+(5+5*tilt+1.7*air)*cos(angle)+3.8*sin(w*2-.9)+1.1*sin(w)]
- return {hand,other,bit,driver:[lean,rise,nod,pull]}
+ return {hand,other,bit,reply,driver:[lean,rise,nod,pull]}
 }
 
 // Fixed-step damped Verlet integration. Endpoints have infinite mass.
@@ -700,6 +706,7 @@ export function makeReins(){
    }
   }
   pack(one,0);pack(two,2)
-  return {data,ends:[one.x[0],one.x[links],two.x[0],two.x[links]],driver:pose(seconds).driver}
+  const {reply,driver}=pose(seconds)
+  return {data,reply,ends:[one.x[0],one.x[links],two.x[0],two.x[links]],driver}
  }
 }
