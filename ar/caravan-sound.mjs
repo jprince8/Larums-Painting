@@ -51,7 +51,9 @@ export function caravanSound(){
  function pause(){
   if(!bus)return
   const now=ctx.currentTime
+  const level=bus.gain.value
   bus.gain.cancelScheduledValues(now)
+  bus.gain.setValueAtTime(level,now)
   bus.gain.setTargetAtTime(0,now,.015)
   for(const s of sources)s.stop(now+.09)
   sources.clear();bus=null;birdCycle=null
@@ -62,7 +64,17 @@ export function caravanSound(){
   if(bus&&Math.abs(now-origin-time)>.15)pause()
   if(!bus){
    bus=ctx.createGain();bus.connect(ctx.destination)
-   bus.gain.value=0;bus.gain.setTargetAtTime(1,now,.075)
+   // The light settles at seven seconds. Follow painting time so a
+   // late audio unlock or tracking recovery joins the existing fade.
+   bus.gain.setValueAtTime(0,now)
+   if(time<7){
+    const duration=Math.max(.09,7-time)
+    for(let i=1;i<=84;i++){
+     const dt=duration*i/84
+     const gain=Math.sin(Math.PI*.5*Math.min(1,(time+dt)/7))
+     bus.gain.linearRampToValueAtTime(gain*Math.min(1,dt/.09),now+dt)
+    }
+   }else bus.gain.setTargetAtTime(1,now,.075)
    origin=now-time
    play(0,32,time<8?time:8+(time-8)%24,{intro:8})
    play(33,40,time%40,{intro:0})

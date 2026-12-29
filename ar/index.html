@@ -254,7 +254,7 @@ try{
    if(!scene){
     scene={opacity:0,last:null}
     scenes.set('caravan',scene)
-    import('./caravan-sound.mjs?v=wind1').then(({caravanSound})=>{
+    import('./caravan-sound.mjs?v=fade7').then(({caravanSound})=>{
      if(closed)return
      scene.foley=caravanSound()
      if(scene.track)resume(scene)
