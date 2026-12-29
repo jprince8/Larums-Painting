@@ -12,6 +12,8 @@ for(const n of [1,2]){
  const page=read('river'+n+'.html').toString()
  assert(page.includes(read('ar/river'+n+'-paintLayer.webp').toString('base64')))
  assert(!page.includes(read('ar/river'+(3-n)+'-paintLayer.webp').toString('base64')))
+ assert.equal(r.group.children[0].material.side,T.DoubleSide,"AR must render both projected face orientations")
+ assert.equal(r.group.children[0].material.forceSinglePass,true)
  scenes.push(r)
 }
 const [a,b]=scenes

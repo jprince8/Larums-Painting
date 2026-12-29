@@ -927,7 +927,10 @@ export async function riverScene(T,number,urls,pose){
  }))
  const mesh=new T.PlaneGeometry(1,1)
  const layer=new T.Mesh(mesh,new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,
+  // The AR projection can reverse the 3D determinant while the painted face stays visible.
+  side:T.DoubleSide,
   depthWrite:false,depthTest:false,transparent:true}))
+ layer.material.forceSinglePass=true
  layer.frustumCulled=false
  group.add(layer)
  const sound=riverAudio(number)

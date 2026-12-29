@@ -241,7 +241,7 @@ try{
    if(!scene){
     scene={opacity:0}
     scenes.set(key,scene)
-    scene.ready=Promise.all([import('./rivers.mjs?v=wings4'),import('./relief.mjs?v=banks1')])
+    scene.ready=Promise.all([import('./rivers.mjs?v=face1'),import('./relief.mjs?v=banks1')])
      .then(([{riverScene},{eyeFromPose}])=>riverScene(T,side+1,null,eyeFromPose))
      .then(relief=>{
       if(closed)return
