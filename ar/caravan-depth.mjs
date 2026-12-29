@@ -213,6 +213,15 @@ vec3 carriage(vec2 v,float a,float t){
  return col+vec3(.096,.046,.013)*glow*(spot(v,vec2(387,209),vec2(44,49))+
               .68*spot(v,vec2(422,337),vec2(68,66)));
 }
+vec3 roadInk(float x,float row){
+ // Wrapped photographic strips share gutters. Use continuous gradients
+ // so the mip level does not jump where the second strip starts.
+ vec2 unit=vec2(2./3904.,2./1920.);
+ vec2 point=vec2(x,row);
+ float second=step(1920.,mod(x,3840.));
+ vec2 pos=vec2(mod(x,1920.)+16.,row-360.+8.+480.*second);
+ return textureGrad(verge,pos*unit,dFdx(point)*unit,dFdy(point)*unit).rgb;
+}
 vec3 landscape(vec2 p,float t){
  float skyX=p.x/1440.+t/240.;
  float distanceX=p.x+roadSpeed*(t-5.);
@@ -224,8 +233,8 @@ vec3 landscape(vec2 p,float t){
  vec3 skyInk=texture2D(sky,vec2(skyX,horizon/720.)).rgb;
  if(y<378.)return skyInk;
  float row=p.y-grade()*(p.x-720.);
- vec3 road=texture2D(verge,vec2(distanceX/3840.,(row-360.)/464.)).rgb;
- return mix(skyInk,road,smoothstep(378.,570.,y));
+ vec3 road=roadInk(distanceX,row);
+ return mix(skyInk,road,smoothstep(380.,497.,y));
 }
 // Trace the air between the collar, the lower jaw and the bit in the
 // original study. Apply the contours in each moving part's own coordinates.
@@ -289,7 +298,7 @@ vec3 passing(vec3 under,vec2 p){
  float shadow=spot(local,vec2(0.,2.),vec2(span,9.));
  if(kind==0.){
   shadow=max(shadow,spot(local,vec2(6.,-10.),vec2(158.,24.)));
-  float dirt=texture2D(verge,vec2((p.x+(time-5.)*roadSpeed)/3840.,(base+local.y-360.)/464.)).r;
+  float dirt=roadInk(p.x+(time-5.)*roadSpeed,base+local.y).r;
   dab.a*=1.-smoothstep(-18.,4.,local.y+clamp(dirt,0.,.6)*19.);
  }
 
@@ -344,6 +353,8 @@ vec3 awakening(vec2 p,vec3 live){
  float upper=smoothstep(401.,530.,p.x)*(1.-smoothstep(394.,447.,p.y));
  float release=mix(2.84+.12*sin(.008*p.x),1.27,upper)+.08*grit;
  float wake=smoothstep(release-.20,release+.20,time);
+ // Leave the road in the original painting until the reins tighten.
+ wake=mix(wake,smoothstep(2.86,3.45,time),smoothstep(418.,512.,p.y));
  vec3 base=mix(still,live,wake);
  float peak=max(base.r,max(base.g,base.b));
  float edge=smoothstep(.02,.21,peak);
@@ -564,7 +575,7 @@ void main(){
 export async function makeCaravan(T,sources){
  const loader=new T.TextureLoader()
  const [paint,sky,masks,atlas,verge]=await Promise.all((sources?[...sources.slice(0,4),sources[5]]:['./caravan-clean.jpg','./caravan-under.jpg','./caravan-mask.png','./caravan-atlas.jpg','./verge.jpg']).map(async url=>{
-  const tex=await loader.loadAsync(sources?url:url+(url.includes("verge")?"?v=dusk1":"?v=rig1"))
+  const tex=await loader.loadAsync(sources?url:url+(url.includes("verge")?"?v=paint2":"?v=rig1"))
   tex.flipY=false
   return {value:tex}
  }))
